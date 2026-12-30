@@ -70,6 +70,13 @@ export const UI_COPY = {
       next: "Next photo",
       close: "Close viewer",
       swipeHint: "Swipe or use arrow keys",
+      backToAlbums: "All albums",
+      openAlbum: "Open album",
+      loadMore: (remaining: number) => `Show more (${remaining} left)`,
+      showLess: "Show less",
+      uncategorized: "Other Moments",
+      viewAllPhotos: "Browse all photos",
+      albumCountLabel: (n: number) => (n === 1 ? "1 album" : `${n} albums`),
     },
     messages: {
       badge: "PERSONAL CORRESPONDENCE · #002–#008",
@@ -217,6 +224,15 @@ export const UI_COPY = {
       next: "الصورة التالية",
       close: "إغلاق العارض",
       swipeHint: "اسحب أو استخدم الأسهم للتنقل",
+      backToAlbums: "كل الألبومات",
+      openAlbum: "افتح الألبوم",
+      loadMore: (remaining: number) =>
+        `عرض المزيد (متبقي ${toArabicDigits(String(remaining))})`,
+      showLess: "عرض أقل",
+      uncategorized: "لحظات أخرى",
+      viewAllPhotos: "تصفح كل الصور",
+      albumCountLabel: (n: number) =>
+        n === 1 ? "ألبوم واحد" : `${toArabicDigits(String(n))} ألبومات`,
     },
     messages: {
       badge: "مراسلات شخصية · ٠٠٢–٠٠٨",

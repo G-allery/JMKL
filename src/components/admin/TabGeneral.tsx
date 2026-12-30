@@ -53,7 +53,7 @@ export function TabGeneral({
     <div className="space-y-6">
       <SectionCard
         title="Website Identity & Language"
-        subtitle="Edit titles, greetings, and New Year settings in English and Arabic."
+        subtitle="Edit website titles, greetings, and New Year settings in English and Arabic."
         action={
           <button
             type="button"
@@ -208,17 +208,18 @@ export function TabGeneral({
 
       <SectionCard
         title="The Eight Group Members"
-        subtitle="Configure exactly eight friends. Names remain editable anytime with no hardcoded values."
+        subtitle="Names stay exactly as typed in both English and Arabic views (write in whichever language you prefer)."
       >
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {members.map((m, idx) => (
             <div
               key={m.slot_number}
-              className="rounded-sm border border-[#C5A46D]/20 bg-black/25 p-4 space-y-3"
+              className="space-y-3 rounded-sm border border-[#C5A46D]/20 bg-black/25 p-4"
             >
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs text-[#C5A46D]">
-                  SLOT #{String(m.slot_number).padStart(2, "0")}
+                  #{String(m.slot_number).padStart(3, "0")}
+                  {m.slot_number === 1 ? " · SEALED" : ""}
                 </span>
                 <input
                   type="color"
@@ -232,33 +233,19 @@ export function TabGeneral({
                   className="h-7 w-10 cursor-pointer rounded border border-[#C5A46D]/30 bg-transparent"
                 />
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field label="Name (EN)">
-                  <input
-                    className={inputClass}
-                    value={m.name_en}
-                    placeholder={`Member ${m.slot_number}`}
-                    onChange={(e) => {
-                      const next = [...members];
-                      next[idx] = { ...m, name_en: e.target.value };
-                      setMembers(next);
-                    }}
-                  />
-                </Field>
-                <Field label="Name (AR)">
-                  <input
-                    dir="rtl"
-                    className={inputClass}
-                    value={m.name_ar}
-                    placeholder={`العضو ${m.slot_number}`}
-                    onChange={(e) => {
-                      const next = [...members];
-                      next[idx] = { ...m, name_ar: e.target.value };
-                      setMembers(next);
-                    }}
-                  />
-                </Field>
-              </div>
+              <Field label="Name">
+                <input
+                  dir="auto"
+                  className={inputClass}
+                  value={m.name_en || m.name_ar}
+                  placeholder={`Member ${m.slot_number}`}
+                  onChange={(e) => {
+                    const next = [...members];
+                    next[idx] = { ...m, name_en: e.target.value, name_ar: "" };
+                    setMembers(next);
+                  }}
+                />
+              </Field>
             </div>
           ))}
         </div>

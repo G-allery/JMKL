@@ -1,8 +1,10 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { ExperienceShell } from "@/components/ExperienceShell";
 import { loadSiteBundle } from "@/lib/data";
 
 async function TimeCapsuleLoader() {
+  await connection();
   const bundle = await loadSiteBundle({ includeUnpublished: false });
   return <ExperienceShell bundle={bundle} />;
 }

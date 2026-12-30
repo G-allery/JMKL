@@ -2,15 +2,20 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowLeft,
   Camera,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  FolderOpen,
   Images,
   X,
 } from "lucide-react";
 import {
   UI_COPY,
   formatDateLocalized,
+  isArabicScript,
+  pickOriginal,
   pickText,
 } from "@/lib/i18n";
 import type {
@@ -37,6 +42,9 @@ const TILTS = [
   "rotate-[0.5deg]",
 ];
 
+const INITIAL_BATCH = 6;
+const LOAD_STEP = 9;
+
 export function MemoryRoom({
   settings,
   albums,
@@ -44,47 +52,94 @@ export function MemoryRoom({
   locale,
 }: MemoryRoomProps) {
   const copy = UI_COPY[locale].memories;
-  const [activeAlbumId, setActiveAlbumId] = useState<string>("all");
+  // "shelves" = compact album cover grid (never dumps 100 photos down the page!)
+  // "all" = paginated all photos
+  // or specific album id / "__uncategorized__"
+  const [view, setView] = useState<string>("shelves");
+  const [visibleCount, setVisibleCount] = useState<number>(INITIAL_BATCH);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const touchStartX = useRef<number | null>(null);
-
-  const populatedAlbumIds = useMemo(
-    () => new Set(photos.map((p) => p.album_id).filter(Boolean)),
-    [photos],
-  );
-
-  // Only show albums that have photos, so admin isn't forced to fill every category
-  const visibleAlbums = useMemo(
-    () => albums.filter((a) => a.is_visible && populatedAlbumIds.has(a.id)),
-    [albums, populatedAlbumIds],
-  );
-
-  const filteredPhotos = useMemo(() => {
-    if (activeAlbumId === "all") return photos;
-    return photos.filter((p) => p.album_id === activeAlbumId);
-  }, [photos, activeAlbumId]);
-
-  const currentPhoto =
-    lightboxIdx !== null ? filteredPhotos[lightboxIdx] ?? null : null;
 
   const albumMap = useMemo(
     () => new Map(albums.map((a) => [a.id, a])),
     [albums],
   );
 
+  // Build album stacks only for populated albums so empty categories never clutter
+  const albumStacks = useMemo(() => {
+    const groups = new Map<string, MemoryPhoto[]>();
+    for (const p of photos) {
+      const key = p.album_id && albumMap.has(p.album_id) ? p.album_id : "__uncategorized__";
+      const arr = groups.get(key) ?? [];
+      arr.push(p);
+      groups.set(key, arr);
+    }
+
+    const ordered: {
+      id: string;
+      titleEn: string;
+      titleAr: string;
+      photos: MemoryPhoto[];
+    }[] = [];
+
+    for (const a of albums) {
+      if (!a.is_visible) continue;
+      const list = groups.get(a.id);
+      if (list && list.length > 0) {
+        ordered.push({
+          id: a.id,
+          titleEn: a.title_en,
+          titleAr: a.title_ar,
+          photos: list,
+        });
+      }
+    }
+
+    const uncat = groups.get("__uncategorized__");
+    if (uncat && uncat.length > 0) {
+      ordered.push({
+        id: "__uncategorized__",
+        titleEn: UI_COPY.en.memories.uncategorized,
+        titleAr: UI_COPY.ar.memories.uncategorized,
+        photos: uncat,
+      });
+    }
+    return ordered;
+  }, [albums, albumMap, photos]);
+
+  // If there's only 0 or 1 album stack and few photos, open directly into photo grid
+  const useShelves = view === "shelves" && albumStacks.length > 1;
+
+  const activePhotos = useMemo(() => {
+    if (view === "all" || view === "shelves") return photos;
+    if (view === "__uncategorized__") {
+      return photos.filter((p) => !p.album_id || !albumMap.has(p.album_id));
+    }
+    return photos.filter((p) => p.album_id === view);
+  }, [photos, view, albumMap]);
+
+  const displayedPhotos = activePhotos.slice(0, visibleCount);
+  const remaining = Math.max(0, activePhotos.length - displayedPhotos.length);
+
+  const currentPhoto =
+    lightboxIdx !== null ? activePhotos[lightboxIdx] ?? null : null;
+
+  const selectView = (nextView: string) => {
+    setView(nextView);
+    setVisibleCount(INITIAL_BATCH);
+  };
+
   const goNext = () => {
-    if (filteredPhotos.length === 0) return;
+    if (activePhotos.length === 0) return;
     setLightboxIdx((i) =>
-      i === null ? 0 : (i + 1) % filteredPhotos.length,
+      i === null ? 0 : (i + 1) % activePhotos.length,
     );
   };
 
   const goPrev = () => {
-    if (filteredPhotos.length === 0) return;
+    if (activePhotos.length === 0) return;
     setLightboxIdx((i) =>
-      i === null
-        ? 0
-        : (i - 1 + filteredPhotos.length) % filteredPhotos.length,
+      i === null ? 0 : (i - 1 + activePhotos.length) % activePhotos.length,
     );
   };
 
@@ -98,7 +153,9 @@ export function MemoryRoom({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lightboxIdx, filteredPhotos.length, locale]);
+  }, [lightboxIdx, activePhotos.length, locale]);
+
+  const activeStack = albumStacks.find((s) => s.id === view);
 
   return (
     <section
@@ -132,41 +189,18 @@ export function MemoryRoom({
           <div className="mt-4">
             <VintageDivider symbol="✦" />
           </div>
+
+          {photos.length > 0 && (
+            <p className="mt-2 text-xs uppercase tracking-[0.2em] text-[var(--palette-gold)]/75">
+              {copy.photoCount(photos.length)}
+              {albumStacks.length > 1 && (
+                <span> · {copy.albumCountLabel(albumStacks.length)}</span>
+              )}
+            </p>
+          )}
         </div>
 
-        {/* Album filter chips */}
-        {visibleAlbums.length > 0 && (
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveAlbumId("all")}
-              className={`min-h-[40px] rounded-full border px-4 py-1.5 text-xs tracking-wide transition ${
-                activeAlbumId === "all"
-                  ? "border-[var(--palette-gold)] bg-[var(--palette-burgundy)] text-[var(--palette-cream)]"
-                  : "border-[var(--palette-gold)]/25 bg-transparent text-[var(--palette-cream)]/75 hover:border-[var(--palette-gold)]/60 hover:text-[var(--palette-cream)]"
-              }`}
-            >
-              {copy.allAlbums}
-            </button>
-
-            {visibleAlbums.map((album) => (
-              <button
-                key={album.id}
-                type="button"
-                onClick={() => setActiveAlbumId(album.id)}
-                className={`min-h-[40px] rounded-full border px-4 py-1.5 text-xs tracking-wide transition ${
-                  activeAlbumId === album.id
-                    ? "border-[var(--palette-gold)] bg-[var(--palette-burgundy)] text-[var(--palette-cream)]"
-                    : "border-[var(--palette-gold)]/25 bg-transparent text-[var(--palette-cream)]/75 hover:border-[var(--palette-gold)]/60 hover:text-[var(--palette-cream)]"
-                }`}
-              >
-                {pickText(locale, album.title_en, album.title_ar)}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* Gallery or Tasteful Empty State */}
+        {/* Empty State */}
         {photos.length === 0 ? (
           <div className="mx-auto mt-12 max-w-2xl rounded-sm border border-dashed border-[var(--palette-gold)]/30 bg-[#1d1916]/65 px-6 py-16 text-center shadow-inner sm:px-10">
             <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-forest)]/35 text-[var(--palette-gold)]">
@@ -189,80 +223,236 @@ export function MemoryRoom({
               ))}
             </div>
           </div>
-        ) : filteredPhotos.length === 0 ? (
-          <p className="mt-12 text-center text-sm text-[var(--palette-cream)]/60">
-            {copy.emptyAlbum}
-          </p>
         ) : (
-          <div className="mt-10 columns-1 gap-6 space-y-6 sm:columns-2 lg:columns-3">
-            {filteredPhotos.map((photo, idx) => {
-              const caption = pickText(
-                locale,
-                photo.caption_en,
-                photo.caption_ar,
-              );
-              const dateLabel = formatDateLocalized(photo.taken_date, locale);
-              const tilt = TILTS[idx % TILTS.length];
-              const aspectClass =
-                photo.orientation === "portrait"
-                  ? "aspect-[3/4]"
-                  : photo.orientation === "square"
-                    ? "aspect-square"
-                    : "aspect-[4/3]";
-
-              return (
+          <>
+            {/* Compact Scrollable Album Bar (works effortlessly with 10+ albums) */}
+            {albumStacks.length > 1 && (
+              <div className="mt-8 flex items-center gap-2 overflow-x-auto pb-2 sm:flex-wrap sm:justify-center">
                 <button
-                  key={photo.id}
                   type="button"
-                  onClick={() => setLightboxIdx(idx)}
-                  className={`group relative block w-full break-inside-avoid rounded-[2px] bg-[var(--palette-cream)] p-2.5 pb-4 text-start shadow-[0_14px_32px_rgba(0,0,0,0.5)] transition duration-300 hover:z-10 hover:rotate-0 hover:-translate-y-1 hover:shadow-[0_22px_42px_rgba(0,0,0,0.65)] ${tilt}`}
+                  onClick={() => selectView("shelves")}
+                  className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs tracking-wide transition ${
+                    view === "shelves"
+                      ? "border-[var(--palette-gold)] bg-[var(--palette-burgundy)] text-[var(--palette-cream)]"
+                      : "border-[var(--palette-gold)]/25 bg-transparent text-[var(--palette-cream)]/75 hover:border-[var(--palette-gold)]/60 hover:text-[var(--palette-cream)]"
+                  }`}
                 >
-                  {/* Tape piece */}
-                  <span
-                    className="pointer-events-none absolute -top-2.5 left-1/2 h-4 w-16 -translate-x-1/2 bg-[var(--palette-gold)]/35"
-                    aria-hidden="true"
-                  />
-
-                  <div
-                    className={`relative w-full overflow-hidden bg-[#1e1b18] ${aspectClass}`}
-                  >
-                    {photo.album_id && albumMap.get(photo.album_id) && (
-                      <span className="pointer-events-none absolute start-2.5 top-2.5 z-10 rounded-sm border border-[var(--palette-gold)]/55 bg-[var(--palette-charcoal)]/82 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--palette-cream)] shadow-md backdrop-blur-sm">
-                        {pickText(
-                          locale,
-                          albumMap.get(photo.album_id)!.title_en,
-                          albumMap.get(photo.album_id)!.title_ar,
-                        )}
-                      </span>
-                    )}
-                    <img
-                      src={photo.image_url}
-                      alt={caption || "Memory photograph"}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
-                    />
-                  </div>
-
-                  {(caption || dateLabel) && (
-                    <div className="mt-3 flex items-baseline justify-between gap-2 px-1 text-[var(--palette-charcoal)]">
-                      <p className="font-handwriting text-lg leading-snug text-[var(--palette-burgundy)]">
-                        {caption}
-                      </p>
-                      {dateLabel && (
-                        <span className="shrink-0 text-[10px] uppercase tracking-wider text-[var(--palette-charcoal)]/55">
-                          {dateLabel}
-                        </span>
-                      )}
-                    </div>
-                  )}
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  <span>{copy.backToAlbums}</span>
                 </button>
-              );
-            })}
-          </div>
+
+                <button
+                  type="button"
+                  onClick={() => selectView("all")}
+                  className={`min-h-[40px] shrink-0 rounded-full border px-4 py-1.5 text-xs tracking-wide transition ${
+                    view === "all"
+                      ? "border-[var(--palette-gold)] bg-[var(--palette-burgundy)] text-[var(--palette-cream)]"
+                      : "border-[var(--palette-gold)]/25 bg-transparent text-[var(--palette-cream)]/75 hover:border-[var(--palette-gold)]/60 hover:text-[var(--palette-cream)]"
+                  }`}
+                >
+                  {copy.allAlbums} ({photos.length})
+                </button>
+
+                {albumStacks.map((stack) => (
+                  <button
+                    key={stack.id}
+                    type="button"
+                    onClick={() => selectView(stack.id)}
+                    className={`min-h-[40px] shrink-0 rounded-full border px-4 py-1.5 text-xs tracking-wide transition ${
+                      view === stack.id
+                        ? "border-[var(--palette-gold)] bg-[var(--palette-burgundy)] text-[var(--palette-cream)]"
+                        : "border-[var(--palette-gold)]/25 bg-transparent text-[var(--palette-cream)]/75 hover:border-[var(--palette-gold)]/60 hover:text-[var(--palette-cream)]"
+                    }`}
+                  >
+                    {pickText(locale, stack.titleEn, stack.titleAr)}{" "}
+                    <span className="opacity-65">({stack.photos.length})</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* VIEW A: Stacked Polaroid Album Shelves (compact overview for 100+ photos!) */}
+            {useShelves ? (
+              <div className="mt-10 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
+                {albumStacks.map((stack, idx) => {
+                  const cover = stack.photos[0];
+                  const second = stack.photos[1];
+                  const title = pickText(locale, stack.titleEn, stack.titleAr);
+                  return (
+                    <button
+                      key={stack.id}
+                      type="button"
+                      onClick={() => selectView(stack.id)}
+                      className="group relative flex flex-col items-center text-center focus:outline-none"
+                    >
+                      {/* Stacked physical Polaroid pile */}
+                      <div className="relative aspect-[4/3] w-full max-w-sm">
+                        {second && (
+                          <div
+                            className={`absolute inset-0 rounded-[2px] bg-[var(--palette-cream)]/90 p-2 pb-6 shadow-lg transition duration-300 ${
+                              idx % 2 === 0
+                                ? "-rotate-3 group-hover:-rotate-6 group-hover:-translate-x-2"
+                                : "rotate-3 group-hover:rotate-6 group-hover:translate-x-2"
+                            }`}
+                            aria-hidden="true"
+                          >
+                            <img
+                              src={second.image_url}
+                              alt=""
+                              loading="lazy"
+                              className="h-full w-full object-cover opacity-75"
+                            />
+                          </div>
+                        )}
+                        <div
+                          className={`relative z-10 h-full w-full rounded-[2px] bg-[var(--palette-cream)] p-2.5 pb-7 shadow-[0_18px_40px_rgba(0,0,0,0.55)] transition duration-300 group-hover:-translate-y-1.5 group-hover:rotate-0 ${
+                            idx % 2 === 0 ? "rotate-1" : "-rotate-1"
+                          }`}
+                        >
+                          <div className="relative h-full w-full overflow-hidden bg-[#1e1b18]">
+                            <img
+                              src={cover.image_url}
+                              alt={title}
+                              loading="lazy"
+                              className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                            />
+                            <span className="absolute end-2.5 top-2.5 rounded-sm border border-[var(--palette-gold)]/55 bg-[var(--palette-charcoal)]/85 px-2.5 py-0.5 font-mono text-[10px] tracking-wider text-[var(--palette-gold)] backdrop-blur-sm">
+                              {copy.photoCount(stack.photos.length)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <h3 className="font-editorial mt-5 text-2xl text-[var(--palette-cream)] transition group-hover:text-[var(--palette-gold)]">
+                        {title}
+                      </h3>
+                      <span className="mt-1 text-[11px] uppercase tracking-[0.2em] text-[var(--palette-gold)]/70">
+                        {copy.openAlbum}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              /* VIEW B: Paginated Scrapbook Grid inside Selected Album or All */
+              <div className="mt-9">
+                {activeStack && albumStacks.length > 1 && (
+                  <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--palette-gold)]/20 pb-3">
+                    <button
+                      type="button"
+                      onClick={() => selectView("shelves")}
+                      className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.16em] text-[var(--palette-gold)] transition hover:underline"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+                      <span>{copy.backToAlbums}</span>
+                    </button>
+                    <p className="font-editorial text-xl text-[var(--palette-cream)]">
+                      {pickText(locale, activeStack.titleEn, activeStack.titleAr)}{" "}
+                      <span className="text-sm text-[var(--palette-gold)]/75">
+                        · {copy.photoCount(activeStack.photos.length)}
+                      </span>
+                    </p>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {displayedPhotos.map((photo, idx) => {
+                    const caption = pickOriginal(
+                      photo.caption_en,
+                      photo.caption_ar,
+                    );
+                    const dateLabel = formatDateLocalized(
+                      photo.taken_date,
+                      locale,
+                    );
+                    const tilt = TILTS[idx % TILTS.length];
+                    const album = photo.album_id
+                      ? albumMap.get(photo.album_id)
+                      : undefined;
+
+                    return (
+                      <button
+                        key={photo.id}
+                        type="button"
+                        onClick={() => setLightboxIdx(idx)}
+                        className={`group relative block w-full rounded-[2px] bg-[var(--palette-cream)] p-2.5 pb-4 text-start shadow-[0_14px_32px_rgba(0,0,0,0.5)] transition duration-300 hover:z-10 hover:rotate-0 hover:-translate-y-1 hover:shadow-[0_22px_42px_rgba(0,0,0,0.65)] ${tilt}`}
+                      >
+                        <span
+                          className="pointer-events-none absolute -top-2.5 left-1/2 h-4 w-16 -translate-x-1/2 bg-[var(--palette-gold)]/35"
+                          aria-hidden="true"
+                        />
+
+                        <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#1e1b18]">
+                          {album && (
+                            <span className="pointer-events-none absolute start-2.5 top-2.5 z-10 rounded-sm border border-[var(--palette-gold)]/55 bg-[var(--palette-charcoal)]/82 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--palette-cream)] shadow-md backdrop-blur-sm">
+                              {pickText(locale, album.title_en, album.title_ar)}
+                            </span>
+                          )}
+                          <img
+                            src={photo.image_url}
+                            alt={caption || "Memory photograph"}
+                            loading="lazy"
+                            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                          />
+                        </div>
+
+                        {(caption || dateLabel) && (
+                          <div className="mt-3 flex items-baseline justify-between gap-2 px-1 text-[var(--palette-charcoal)]">
+                            <p
+                              dir={isArabicScript(caption) ? "rtl" : "ltr"}
+                              className={`line-clamp-1 text-lg leading-snug text-[var(--palette-burgundy)] ${
+                                isArabicScript(caption)
+                                  ? "lang-ar-serif"
+                                  : "font-handwriting"
+                              }`}
+                            >
+                              {caption}
+                            </p>
+                            {dateLabel && (
+                              <span className="shrink-0 text-[10px] uppercase tracking-wider text-[var(--palette-charcoal)]/55">
+                                {dateLabel}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Load More / Collapse controls — prevents endless scrolling */}
+                {activePhotos.length > INITIAL_BATCH && (
+                  <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
+                    {remaining > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setVisibleCount((c) => c + LOAD_STEP)
+                        }
+                        className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--palette-gold)]/55 bg-[var(--palette-burgundy)]/85 px-6 py-2.5 text-xs uppercase tracking-[0.18em] text-[var(--palette-cream)] transition hover:bg-[var(--palette-burgundy)]"
+                      >
+                        <ChevronDown className="h-4 w-4 text-[var(--palette-gold)]" />
+                        <span>{copy.loadMore(remaining)}</span>
+                      </button>
+                    )}
+                    {visibleCount > INITIAL_BATCH && (
+                      <button
+                        type="button"
+                        onClick={() => setVisibleCount(INITIAL_BATCH)}
+                        className="min-h-[44px] rounded-full border border-[var(--palette-gold)]/30 px-5 py-2.5 text-xs uppercase tracking-[0.18em] text-[var(--palette-cream)]/75 transition hover:border-[var(--palette-gold)] hover:text-[var(--palette-gold)]"
+                      >
+                        {copy.showLess}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
 
-      {/* Full-screen Lightbox Viewer with Swipe */}
+      {/* Full-screen Lightbox Viewer — swipes across ALL photos in the album */}
       {currentPhoto && lightboxIdx !== null && (
         <div
           className="fixed inset-0 z-50 flex flex-col bg-black/94 backdrop-blur-md"
@@ -284,10 +474,9 @@ export function MemoryRoom({
             }
           }}
         >
-          {/* Top bar */}
           <div className="flex items-center justify-between px-4 py-4 sm:px-8">
             <div className="text-xs tracking-widest text-[var(--palette-gold)]/85">
-              {lightboxIdx + 1} / {filteredPhotos.length}
+              {lightboxIdx + 1} / {activePhotos.length}
               {currentPhoto.album_id && albumMap.get(currentPhoto.album_id) && (
                 <span className="ms-3 text-[var(--palette-cream)]/60">
                   {pickText(
@@ -308,9 +497,8 @@ export function MemoryRoom({
             </button>
           </div>
 
-          {/* Center image + arrows */}
           <div className="relative flex flex-1 items-center justify-center overflow-hidden px-4 sm:px-16">
-            {filteredPhotos.length > 1 && (
+            {activePhotos.length > 1 && (
               <button
                 type="button"
                 onClick={goPrev}
@@ -324,16 +512,13 @@ export function MemoryRoom({
             <img
               src={currentPhoto.image_url}
               alt={
-                pickText(
-                  locale,
-                  currentPhoto.caption_en,
-                  currentPhoto.caption_ar,
-                ) || "Memory"
+                pickOriginal(currentPhoto.caption_en, currentPhoto.caption_ar) ||
+                "Memory"
               }
               className="max-h-[68dvh] max-w-full rounded-[2px] border border-[var(--palette-cream)]/15 object-contain shadow-2xl"
             />
 
-            {filteredPhotos.length > 1 && (
+            {activePhotos.length > 1 && (
               <button
                 type="button"
                 onClick={goNext}
@@ -345,29 +530,27 @@ export function MemoryRoom({
             )}
           </div>
 
-          {/* Bottom caption panel */}
           <div className="mx-auto w-full max-w-3xl px-5 pb-6 pt-4 text-center">
-            {pickText(
-              locale,
-              currentPhoto.caption_en,
-              currentPhoto.caption_ar,
-            ) && (
-              <h3 className="font-editorial text-2xl text-[var(--palette-cream)]">
-                {pickText(
-                  locale,
-                  currentPhoto.caption_en,
-                  currentPhoto.caption_ar,
-                )}
+            {pickOriginal(currentPhoto.caption_en, currentPhoto.caption_ar) && (
+              <h3
+                dir={
+                  isArabicScript(
+                    pickOriginal(currentPhoto.caption_en, currentPhoto.caption_ar),
+                  )
+                    ? "rtl"
+                    : "ltr"
+                }
+                className="font-editorial text-2xl text-[var(--palette-cream)]"
+              >
+                {pickOriginal(currentPhoto.caption_en, currentPhoto.caption_ar)}
               </h3>
             )}
-            {pickText(
-              locale,
+            {pickOriginal(
               currentPhoto.description_en,
               currentPhoto.description_ar,
             ) && (
               <p className="mt-2 text-sm leading-relaxed text-[var(--palette-cream)]/75">
-                {pickText(
-                  locale,
+                {pickOriginal(
                   currentPhoto.description_en,
                   currentPhoto.description_ar,
                 )}
@@ -379,7 +562,7 @@ export function MemoryRoom({
                   {formatDateLocalized(currentPhoto.taken_date, locale)}
                 </span>
               )}
-              {filteredPhotos.length > 1 && (
+              {activePhotos.length > 1 && (
                 <span className="sm:hidden">{copy.swipeHint}</span>
               )}
             </div>

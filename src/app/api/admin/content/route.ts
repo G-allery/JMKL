@@ -176,7 +176,8 @@ export async function POST(req: Request) {
             signature_ar: payload.signature_ar ?? "",
             photo_url: payload.photo_url || null,
             accent_color: payload.accent_color || "#641E2B",
-            seal_label: payload.seal_label || String(payload.slot_number).padStart(2, "0"),
+            seal_label:
+              payload.seal_label || String(payload.slot_number + 1).padStart(3, "0"),
             sort_order: Number(payload.sort_order ?? payload.slot_number),
             is_published: Boolean(payload.is_published),
             updated_at: new Date().toISOString(),
@@ -184,6 +185,35 @@ export async function POST(req: Request) {
           { onConflict: "slot_number" },
         );
         if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+        break;
+      }
+
+      case "save_messages_bulk": {
+        const list = Array.isArray(payload) ? payload : [];
+        for (const m of list) {
+          const { error } = await supabase.from("group_messages").upsert(
+            {
+              slot_number: m.slot_number,
+              author_name_en: m.author_name_en ?? "",
+              author_name_ar: m.author_name_ar ?? "",
+              title_en: m.title_en ?? "",
+              title_ar: m.title_ar ?? "",
+              body_en: m.body_en ?? "",
+              body_ar: m.body_ar ?? "",
+              signature_en: m.signature_en ?? "",
+              signature_ar: m.signature_ar ?? "",
+              photo_url: m.photo_url || null,
+              accent_color: m.accent_color || "#641E2B",
+              seal_label:
+                m.seal_label || String(m.slot_number + 1).padStart(3, "0"),
+              sort_order: Number(m.sort_order ?? m.slot_number),
+              is_published: Boolean(m.is_published),
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "slot_number" },
+          );
+          if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+        }
         break;
       }
 

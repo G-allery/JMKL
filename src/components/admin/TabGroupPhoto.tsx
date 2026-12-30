@@ -270,21 +270,15 @@ export function TabGroupPhoto({
                     </label>
                   </div>
 
-                  <Field label="Charge (EN)">
+                  <Field label="Charge">
                     <input
+                      dir="auto"
                       className={inputClass}
-                      value={m.charge_en}
+                      value={m.charge_en || m.charge_ar}
                       placeholder="e.g., Guilty of disappearing from the group chat."
-                      onChange={(e) => update({ charge_en: e.target.value })}
-                    />
-                  </Field>
-                  <Field label="Charge (AR)">
-                    <input
-                      dir="rtl"
-                      className={inputClass}
-                      value={m.charge_ar}
-                      placeholder="مثال: متهم بالاختفاء من القروب."
-                      onChange={(e) => update({ charge_ar: e.target.value })}
+                      onChange={(e) =>
+                        update({ charge_en: e.target.value, charge_ar: "" })
+                      }
                     />
                   </Field>
                 </div>

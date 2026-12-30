@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, Save, X } from "lucide-react";
+import { CheckCircle2, Eye, Save, Send, X } from "lucide-react";
+import { isArabicScript } from "@/lib/i18n";
 import type { GroupMessage } from "@/lib/types";
 import {
   Field,
@@ -24,10 +25,12 @@ export function TabMessages({
   onSaved: (m: GroupMessage[]) => void;
   notify: (msg: string, isError?: boolean) => void;
 }) {
-  const [messages, setMessages] = useState(initialMessages);
-  const [selectedSlot, setSelectedSlot] = useState(initialMessages[0]?.slot_number ?? 1);
+  const [messages, setMessages] = useState(initialMessages.slice(0, 7));
+  const [selectedSlot, setSelectedSlot] = useState(
+    initialMessages[0]?.slot_number ?? 1,
+  );
   const [saving, setSaving] = useState(false);
-  const [previewLang, setPreviewLang] = useState<"en" | "ar" | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const currentIdx = messages.findIndex((m) => m.slot_number === selectedSlot);
   const current = messages[currentIdx];
@@ -38,13 +41,24 @@ export function TabMessages({
     setMessages(next);
   };
 
-  const handleSave = async () => {
+  const handleSave = async (forcePublish?: boolean) => {
     if (!current) return;
     setSaving(true);
     try {
-      await adminPost("save_message", current);
-      onSaved(messages);
-      notify(`Letter #${current.slot_number} saved.`);
+      const toSave: GroupMessage =
+        forcePublish === undefined
+          ? current
+          : { ...current, is_published: forcePublish };
+      await adminPost("save_message", toSave);
+      const next = [...messages];
+      next[currentIdx] = toSave;
+      setMessages(next);
+      onSaved(next);
+      notify(
+        toSave.is_published
+          ? `Letter #${String(toSave.slot_number + 1).padStart(3, "0")} saved & published live!`
+          : `Letter #${String(toSave.slot_number + 1).padStart(3, "0")} saved as draft.`,
+      );
     } catch (err) {
       notify(err instanceof Error ? err.message : "Save failed.", true);
     } finally {
@@ -52,15 +66,49 @@ export function TabMessages({
     }
   };
 
+  const handlePublishAll = async () => {
+    setSaving(true);
+    try {
+      const next = messages.map((m) => {
+        const hasBody = Boolean(m.body_en.trim() || m.body_ar.trim());
+        return hasBody ? { ...m, is_published: true } : m;
+      });
+      await adminPost("save_messages_bulk", next);
+      setMessages(next);
+      onSaved(next);
+      const count = next.filter((m) => m.is_published).length;
+      notify(`Saved & published ${count} filled letter(s) live!`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Bulk publish failed.", true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const liveCount = messages.filter((m) => m.is_published).length;
+  const previewBody = current ? current.body_en || current.body_ar : "";
+  const previewIsAr = isArabicScript(previewBody);
+
   return (
     <div className="space-y-6">
       <SectionCard
         title="Group Messages (#002–#008) — #001 is the Sealed Final Letter"
-        subtitle="Add the seven friends' messages starting from Suspect #002 through #008. Suspect #001's letter lives in the Final Letter tab so it appears last and sealed. Names and messages stay in their original writing regardless of the EN/AR site switcher."
+        subtitle={`${liveCount} of 7 letters currently published live. Names and messages stay exactly as typed in both English and Arabic views.`}
+        action={
+          <button
+            type="button"
+            onClick={handlePublishAll}
+            disabled={saving}
+            className="inline-flex min-h-[38px] items-center justify-center gap-2 rounded-sm border border-[#C5A46D]/60 bg-[#183D32] px-4 py-1.5 text-xs font-medium uppercase tracking-[0.14em] text-[#F3EBDD] transition hover:brightness-110 disabled:opacity-50"
+          >
+            <Send className="h-3.5 w-3.5 text-[#C5A46D]" />
+            Save & Publish All
+          </button>
+        }
       >
         {/* Slot selector strip */}
         <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-          {messages.slice(0, 7).map((m) => (
+          {messages.map((m) => (
             <button
               key={m.slot_number}
               type="button"
@@ -75,25 +123,29 @@ export function TabMessages({
                 #{String(m.slot_number + 1).padStart(3, "0")}
               </span>
               <span className="mt-0.5 block truncate text-xs font-medium">
-                {m.author_name_en || m.author_name_ar || `Empty`}
+                {m.author_name_en || m.author_name_ar || "Empty"}
               </span>
               <span
-                className={`mt-1 inline-block h-1.5 w-1.5 rounded-full ${
-                  m.is_published ? "bg-emerald-400" : "bg-[#F3EBDD]/25"
+                className={`mt-1 inline-block rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider ${
+                  m.is_published
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "bg-[#F3EBDD]/10 text-[#F3EBDD]/45"
                 }`}
-              />
+              >
+                {m.is_published ? "LIVE" : "DRAFT"}
+              </span>
             </button>
           ))}
         </div>
 
         {current && (
           <div className="space-y-5 border-t border-[#C5A46D]/15 pt-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[#C5A46D]/20 bg-black/25 p-3.5">
               <ToggleSwitch
                 label={
                   current.is_published
-                    ? "Published (visible to visitors)"
-                    : "Draft (hidden from visitors)"
+                    ? "LIVE — visible to visitors on the website"
+                    : "DRAFT — hidden until published"
                 }
                 checked={current.is_published}
                 onChange={(v) => updateCurrent({ is_published: v })}
@@ -102,49 +154,44 @@ export function TabMessages({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setPreviewLang("en")}
+                  onClick={() => setPreviewOpen(true)}
                   className={secondaryBtnClass}
                 >
                   <Eye className="h-3.5 w-3.5" />
-                  Preview EN
+                  Preview
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPreviewLang("ar")}
+                  onClick={() => handleSave()}
+                  disabled={saving}
                   className={secondaryBtnClass}
                 >
-                  <Eye className="h-3.5 w-3.5" />
-                  Preview AR
+                  <Save className="h-3.5 w-3.5" />
+                  {saving ? "Saving..." : "Save"}
                 </button>
                 <button
                   type="button"
-                  onClick={handleSave}
+                  onClick={() => handleSave(true)}
                   disabled={saving}
                   className={primaryBtnClass}
                 >
-                  <Save className="h-3.5 w-3.5" />
-                  {saving ? "Saving..." : "Save Letter"}
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[#C5A46D]" />
+                  {saving ? "Publishing..." : "Save & Publish"}
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label="Author Name (EN)">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Field label="Author Name">
                 <input
+                  dir="auto"
                   className={inputClass}
-                  value={current.author_name_en}
+                  value={current.author_name_en || current.author_name_ar}
                   onChange={(e) =>
-                    updateCurrent({ author_name_en: e.target.value })
-                  }
-                />
-              </Field>
-              <Field label="Author Name (AR)">
-                <input
-                  dir="rtl"
-                  className={inputClass}
-                  value={current.author_name_ar}
-                  onChange={(e) =>
-                    updateCurrent({ author_name_ar: e.target.value })
+                    updateCurrent({
+                      author_name_en: e.target.value,
+                      author_name_ar: "",
+                    })
                   }
                 />
               </Field>
@@ -188,79 +235,58 @@ export function TabMessages({
             </div>
 
             <MediaUploader
-              label="Author / Memory Photo (Optional)"
+              label="Optional Portrait Override (leave empty to use lineup portrait)"
               value={current.photo_url}
               folder="messages"
               onChange={(url) => updateCurrent({ photo_url: url })}
               onError={(m) => notify(m, true)}
             />
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field label="Optional Title (EN)">
-                <input
-                  className={inputClass}
-                  value={current.title_en}
-                  onChange={(e) => updateCurrent({ title_en: e.target.value })}
-                />
-              </Field>
-              <Field label="Optional Title (AR)">
-                <input
-                  dir="rtl"
-                  className={inputClass}
-                  value={current.title_ar}
-                  onChange={(e) => updateCurrent({ title_ar: e.target.value })}
-                />
-              </Field>
+            <Field label="Optional Title">
+              <input
+                dir="auto"
+                className={inputClass}
+                value={current.title_en || current.title_ar}
+                onChange={(e) =>
+                  updateCurrent({ title_en: e.target.value, title_ar: "" })
+                }
+              />
+            </Field>
 
-              <Field label="Message Body (EN — preserved as written)">
-                <textarea
-                  rows={8}
-                  className={textareaClass}
-                  value={current.body_en}
-                  onChange={(e) => updateCurrent({ body_en: e.target.value })}
-                  placeholder="Write or paste the friend's English message here..."
-                />
-              </Field>
-              <Field label="Message Body (AR — preserved as written)">
-                <textarea
-                  dir="rtl"
-                  rows={8}
-                  className={textareaClass}
-                  value={current.body_ar}
-                  onChange={(e) => updateCurrent({ body_ar: e.target.value })}
-                  placeholder="اكتب أو الصق رسالة الصديق بالعربية هنا..."
-                />
-              </Field>
+            <Field label="Message Body — preserved as written">
+              <textarea
+                dir="auto"
+                rows={10}
+                className={textareaClass}
+                value={current.body_en || current.body_ar}
+                onChange={(e) =>
+                  updateCurrent({ body_en: e.target.value, body_ar: "" })
+                }
+                placeholder="Write or paste the message here (English or Arabic)..."
+              />
+            </Field>
 
-              <Field label="Signature (EN)">
-                <input
-                  className={inputClass}
-                  value={current.signature_en}
-                  onChange={(e) =>
-                    updateCurrent({ signature_en: e.target.value })
-                  }
-                />
-              </Field>
-              <Field label="Signature (AR)">
-                <input
-                  dir="rtl"
-                  className={inputClass}
-                  value={current.signature_ar}
-                  onChange={(e) =>
-                    updateCurrent({ signature_ar: e.target.value })
-                  }
-                />
-              </Field>
-            </div>
+            <Field label="Signature">
+              <input
+                dir="auto"
+                className={inputClass}
+                value={current.signature_en || current.signature_ar}
+                onChange={(e) =>
+                  updateCurrent({
+                    signature_en: e.target.value,
+                    signature_ar: "",
+                  })
+                }
+              />
+            </Field>
           </div>
         )}
       </SectionCard>
 
-      {/* Preview Modal */}
-      {previewLang && current && (
+      {previewOpen && current && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-          onClick={() => setPreviewLang(null)}
+          onClick={() => setPreviewOpen(false)}
         >
           <div
             className="paper-ruled relative max-h-[85dvh] w-full max-w-xl overflow-y-auto rounded-sm border border-[#C5A46D]/60 p-8 text-[#171717] shadow-2xl"
@@ -268,34 +294,27 @@ export function TabMessages({
           >
             <button
               type="button"
-              onClick={() => setPreviewLang(null)}
+              onClick={() => setPreviewOpen(false)}
               className="absolute end-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-[#171717]/20"
             >
               <X className="h-4 w-4" />
             </button>
             <div
-              dir={previewLang === "ar" ? "rtl" : "ltr"}
-              className={previewLang === "ar" ? "lang-ar-text" : "lang-en-text"}
+              dir={previewIsAr ? "rtl" : "ltr"}
+              className={previewIsAr ? "lang-ar-text" : "lang-en-text"}
             >
               <h3 className="text-2xl font-semibold text-[#641E2B]">
-                {(previewLang === "ar"
-                  ? current.title_ar || current.title_en
-                  : current.title_en || current.title_ar) ||
-                  (previewLang === "ar"
-                    ? current.author_name_ar || current.author_name_en
-                    : current.author_name_en || current.author_name_ar)}
+                {current.title_en ||
+                  current.title_ar ||
+                  current.author_name_en ||
+                  current.author_name_ar}
               </h3>
               <p className="mt-4 whitespace-pre-wrap text-base leading-relaxed">
-                {previewLang === "ar"
-                  ? current.body_ar || current.body_en || "(No message yet)"
-                  : current.body_en || current.body_ar || "(No message yet)"}
+                {previewBody || "(No message yet)"}
               </p>
               {(current.signature_en || current.signature_ar) && (
-                <p className="mt-8 text-2xl text-[#641E2B] font-handwriting">
-                  —{" "}
-                  {previewLang === "ar"
-                    ? current.signature_ar || current.signature_en
-                    : current.signature_en || current.signature_ar}
+                <p className="mt-8 font-handwriting text-2xl text-[#641E2B]">
+                  — {current.signature_en || current.signature_ar}
                 </p>
               )}
             </div>

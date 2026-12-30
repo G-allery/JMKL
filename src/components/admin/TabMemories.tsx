@@ -261,22 +261,17 @@ export function TabMemories({
                   />
 
                   <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Field label="Caption (EN)">
+                    <Field label="Caption">
                       <input
+                        dir="auto"
                         className={inputClass}
-                        value={photo.caption_en}
+                        value={photo.caption_en || photo.caption_ar}
+                        placeholder="Optional caption"
                         onChange={(e) =>
-                          updateLocal({ caption_en: e.target.value })
-                        }
-                      />
-                    </Field>
-                    <Field label="Caption (AR)">
-                      <input
-                        dir="rtl"
-                        className={inputClass}
-                        value={photo.caption_ar}
-                        onChange={(e) =>
-                          updateLocal({ caption_ar: e.target.value })
+                          updateLocal({
+                            caption_en: e.target.value,
+                            caption_ar: "",
+                          })
                         }
                       />
                     </Field>

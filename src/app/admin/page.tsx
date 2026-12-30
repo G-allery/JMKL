@@ -1,10 +1,12 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { AdminDashboard } from "@/components/admin/AdminDashboard";
 import { loadSiteBundle } from "@/lib/data";
 import { requireAdminUser } from "@/lib/supabase/server";
 
 async function AdminLoader() {
+  await connection();
   const auth = await requireAdminUser();
   if (!auth.ok) {
     redirect("/admin/login");
