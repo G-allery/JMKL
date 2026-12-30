@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import { Loader2, Trash2, Upload } from "lucide-react";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { PhotoOrientation } from "@/lib/types";
 
 export async function adminPost<T = Record<string, unknown>>(
   action: string,
@@ -19,6 +21,198 @@ export async function adminPost<T = Record<string, unknown>>(
   return data as T;
 }
 
+async function compressImageForUpload(file: File): Promise<{
+  blob: Blob;
+  ext: string;
+  contentType: string;
+  orientation: PhotoOrientation;
+}> {
+  const MAX_DIM = 1920;
+
+  const fallbackExt =
+    file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+  const fallbackMime = file.type || "image/jpeg";
+
+  // Keep GIFs untouched to preserve animation
+  if (file.type === "image/gif") {
+    return {
+      blob: file,
+      ext: "gif",
+      contentType: "image/gif",
+      orientation: "landscape",
+    };
+  }
+
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const natW = img.naturalWidth || 1;
+      const natH = img.naturalHeight || 1;
+      const ratio = natW / natH;
+      const orientation: PhotoOrientation =
+        ratio > 1.15 ? "landscape" : ratio < 0.85 ? "portrait" : "square";
+
+      const scale = Math.min(1, MAX_DIM / Math.max(natW, natH));
+      const targetW = Math.max(1, Math.round(natW * scale));
+      const targetH = Math.max(1, Math.round(natH * scale));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve({
+          blob: file,
+          ext: fallbackExt,
+          contentType: fallbackMime,
+          orientation,
+        });
+        return;
+      }
+
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+
+      // Prefer WebP (~60-80% smaller), fall back to JPEG if browser lacks WebP encode
+      canvas.toBlob(
+        (blob) => {
+          if (blob && blob.size > 0) {
+            resolve({
+              blob,
+              ext: "webp",
+              contentType: "image/webp",
+              orientation,
+            });
+          } else {
+            canvas.toBlob(
+              (jpegBlob) => {
+                if (jpegBlob && jpegBlob.size > 0) {
+                  resolve({
+                    blob: jpegBlob,
+                    ext: "jpg",
+                    contentType: "image/jpeg",
+                    orientation,
+                  });
+                } else {
+                  resolve({
+                    blob: file,
+                    ext: fallbackExt,
+                    contentType: fallbackMime,
+                    orientation,
+                  });
+                }
+              },
+              "image/jpeg",
+              0.85,
+            );
+          }
+        },
+        "image/webp",
+        0.84,
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve({
+        blob: file,
+        ext: fallbackExt,
+        contentType: fallbackMime,
+        orientation: "landscape",
+      });
+    };
+    img.src = objectUrl;
+  });
+}
+
+export async function adminUploadFileWithMeta(
+  file: File,
+  folder:
+    | "group"
+    | "portraits"
+    | "memories"
+    | "messages"
+    | "final"
+    | "music"
+    | "backgrounds",
+): Promise<{ url: string; orientation: PhotoOrientation }> {
+  const isAudio = folder === "music";
+
+  let uploadBlob: Blob = file;
+  let ext =
+    file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") ||
+    (isAudio ? "mp3" : "jpg");
+  let contentType = file.type || (isAudio ? "audio/mpeg" : "image/jpeg");
+  let orientation: PhotoOrientation = "landscape";
+
+  if (!isAudio) {
+    const optimized = await compressImageForUpload(file);
+    uploadBlob = optimized.blob;
+    ext = optimized.ext;
+    contentType = optimized.contentType;
+    orientation = optimized.orientation;
+  }
+
+  const objectPath = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
+
+  // 1) Preferred path: direct Browser -> Supabase Storage upload
+  //    (bypasses Vercel's 4.5MB serverless request body limit!)
+  const supabase = createSupabaseBrowserClient();
+  if (supabase) {
+    const { error: uploadError } = await supabase.storage
+      .from("media")
+      .upload(objectPath, uploadBlob, {
+        contentType,
+        upsert: false,
+        cacheControl: "31536000",
+      });
+
+    if (!uploadError) {
+      const { data: urlData } = supabase.storage
+        .from("media")
+        .getPublicUrl(objectPath);
+      return { url: urlData.publicUrl, orientation };
+    }
+
+    // Fall back to server API only if not a clear policy/bucket error
+    const lower = uploadError.message.toLowerCase();
+    if (lower.includes("row-level security") || lower.includes("bucket not found")) {
+      throw new Error(`Storage error: ${uploadError.message}`);
+    }
+  }
+
+  // 2) Fallback: server upload API (compressed image is well under 4.5MB)
+  const uploadFile = new File([uploadBlob], `upload.${ext}`, {
+    type: contentType,
+  });
+  const form = new FormData();
+  form.append("file", uploadFile);
+  form.append("folder", folder);
+  const res = await fetch("/api/admin/upload", {
+    method: "POST",
+    body: form,
+  });
+
+  if (!res.ok) {
+    let message = `Upload failed (HTTP ${res.status}).`;
+    try {
+      const data = await res.json();
+      if (data?.error) message = data.error;
+    } catch {
+      const text = await res.text().catch(() => "");
+      if (res.status === 413) {
+        message = "File is too large for serverless upload. Try a smaller file.";
+      } else if (text) {
+        message = `Upload failed (${res.status}): ${text.slice(0, 120)}`;
+      }
+    }
+    throw new Error(message);
+  }
+
+  const data = await res.json();
+  return { url: data.url as string, orientation };
+}
+
 export async function adminUploadFile(
   file: File,
   folder:
@@ -30,18 +224,8 @@ export async function adminUploadFile(
     | "music"
     | "backgrounds",
 ): Promise<string> {
-  const form = new FormData();
-  form.append("file", file);
-  form.append("folder", folder);
-  const res = await fetch("/api/admin/upload", {
-    method: "POST",
-    body: form,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || "Upload failed.");
-  }
-  return data.url as string;
+  const { url } = await adminUploadFileWithMeta(file, folder);
+  return url;
 }
 
 export function Field({

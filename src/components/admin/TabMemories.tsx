@@ -8,7 +8,7 @@ import {
   SectionCard,
   ToggleSwitch,
   adminPost,
-  adminUploadFile,
+  adminUploadFileWithMeta,
   inputClass,
   primaryBtnClass,
   secondaryBtnClass,
@@ -31,6 +31,7 @@ export function TabMemories({
   const [newAlbumAr, setNewAlbumAr] = useState("");
   const [uploadAlbumId, setUploadAlbumId] = useState<string>("");
   const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState<string>("");
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const sync = (nextAlbums: MemoryAlbum[], nextPhotos: MemoryPhoto[]) => {
@@ -74,25 +75,49 @@ export function TabMemories({
     const files = Array.from(e.target.files ?? []);
     if (files.length === 0) return;
     setUploading(true);
+    const created: MemoryPhoto[] = [];
+    const errors: string[] = [];
+
     try {
-      const created: MemoryPhoto[] = [];
       for (let i = 0; i < files.length; i++) {
-        const url = await adminUploadFile(files[i], "memories");
-        const res = await adminPost<{ data: MemoryPhoto }>("create_photo", {
-          album_id: uploadAlbumId || null,
-          image_url: url,
-          orientation: "landscape",
-          sort_order: photos.length + i,
-          is_published: true,
-        });
-        created.push(res.data);
+        const file = files[i];
+        setProgress(`${i + 1}/${files.length}`);
+        try {
+          const { url, orientation } = await adminUploadFileWithMeta(
+            file,
+            "memories",
+          );
+          const res = await adminPost<{ data: MemoryPhoto }>("create_photo", {
+            album_id: uploadAlbumId || null,
+            image_url: url,
+            orientation,
+            sort_order: photos.length + created.length,
+            is_published: true,
+          });
+          created.push(res.data);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "Upload failed.";
+          errors.push(`${file.name}: ${msg}`);
+        }
       }
-      sync(albums, [...created, ...photos]);
-      notify(`Uploaded ${created.length} photograph(s).`);
-    } catch (err) {
-      notify(err instanceof Error ? err.message : "Upload failed.", true);
+
+      if (created.length > 0) {
+        sync(albums, [...created, ...photos]);
+      }
+
+      if (errors.length > 0 && created.length === 0) {
+        notify(errors[0], true);
+      } else if (errors.length > 0) {
+        notify(
+          `Uploaded ${created.length} photo(s). ${errors.length} failed (${errors[0]}).`,
+          true,
+        );
+      } else {
+        notify(`Uploaded ${created.length} photograph(s).`);
+      }
     } finally {
       setUploading(false);
+      setProgress("");
       if (fileRef.current) fileRef.current.value = "";
     }
   };
@@ -216,7 +241,7 @@ export function TabMemories({
               ref={fileRef}
               type="file"
               multiple
-              accept="image/jpeg,image/png,image/webp,image/gif"
+              accept="image/*"
               onChange={handleMultiUpload}
               className="hidden"
             />
@@ -231,7 +256,7 @@ export function TabMemories({
               ) : (
                 <Upload className="h-3.5 w-3.5" />
               )}
-              {uploading ? "Uploading..." : "Upload Photos"}
+              {uploading ? `Uploading ${progress}...` : "Upload Photos"}
             </button>
           </div>
         }
