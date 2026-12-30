@@ -14,72 +14,112 @@ interface MusicPlayerProps {
   activeTrackUrl: string | null;
 }
 
+const INITIAL_FADE_IN_SEC = 3.0;
+const LOOP_CROSSFADE_SEC = 3.8;
+
 /**
- * Finds the first and last audible sample positions in an AudioBuffer
- * so MP3 encoder padding / silent gaps don't create a blank pause when looping.
+ * Finds the true audible start and end bounds of a decoded AudioBuffer.
+ * Uses RMS window energy (not single sample spikes) so quiet fade-ins,
+ * MP3 encoder padding, and long fade-out tails are cleanly trimmed.
  */
-function findTrimBounds(buffer: AudioBuffer, threshold = 0.003): {
+function findMusicalBounds(buffer: AudioBuffer): {
   start: number;
   end: number;
 } {
-  const sampleRate = buffer.sampleRate;
-  const length = buffer.length;
+  const sr = buffer.sampleRate;
+  const len = buffer.length;
   const channels = buffer.numberOfChannels;
+  const winSize = Math.max(256, Math.floor(sr * 0.05)); // 50ms RMS window
+  const rmsThreshold = 0.008; // ignores room hiss & encoder padding
+
+  const windowRms = (offset: number): number => {
+    const end = Math.min(len, offset + winSize);
+    const count = end - offset;
+    if (count <= 0) return 0;
+    let sumSq = 0;
+    for (let i = offset; i < end; i++) {
+      for (let ch = 0; ch < channels; ch++) {
+        const s = buffer.getChannelData(ch)[i];
+        sumSq += s * s;
+      }
+    }
+    return Math.sqrt(sumSq / (count * channels));
+  };
 
   let startSample = 0;
-  let endSample = length - 1;
-
-  // Scan up to first 6 seconds for leading silence
-  const maxStartScan = Math.min(length, sampleRate * 6);
-  outerStart: for (let i = 0; i < maxStartScan; i++) {
-    for (let ch = 0; ch < channels; ch++) {
-      if (Math.abs(buffer.getChannelData(ch)[i]) > threshold) {
-        startSample = Math.max(0, i - Math.floor(sampleRate * 0.008));
-        break outerStart;
-      }
+  const maxStart = Math.min(len - winSize, sr * 15);
+  for (let i = 0; i < maxStart; i += winSize) {
+    if (windowRms(i) > rmsThreshold) {
+      startSample = Math.max(0, i);
+      break;
     }
   }
 
-  // Scan up to last 8 seconds for trailing silence
-  const minEndScan = Math.max(startSample + sampleRate, length - sampleRate * 8);
-  outerEnd: for (let i = length - 1; i >= minEndScan; i--) {
-    for (let ch = 0; ch < channels; ch++) {
-      if (Math.abs(buffer.getChannelData(ch)[i]) > threshold) {
-        endSample = Math.min(length - 1, i + Math.floor(sampleRate * 0.01));
-        break outerEnd;
-      }
+  let endSample = len;
+  const minEnd = Math.max(startSample + sr * 2, len - sr * 18);
+  for (let i = len - winSize; i >= minEnd; i -= winSize) {
+    if (windowRms(i) > rmsThreshold) {
+      endSample = Math.min(len, i + winSize);
+      break;
     }
   }
 
-  const start = startSample / sampleRate;
-  const end = endSample / sampleRate;
-
-  // Safety guard: never return an invalid or tiny loop region
-  if (end - start < 1) {
+  const start = startSample / sr;
+  const end = endSample / sr;
+  if (end - start < 4) {
     return { start: 0, end: buffer.duration };
   }
   return { start, end };
 }
 
 /**
- * Gapless Web Audio API background music engine with smooth fade-in.
- * - Preloads & decodes tracks into memory for zero-gap looping.
- * - Trims leading/trailing MP3 encoder silence automatically.
- * - Falls back to HTML5 <audio loop> if CORS blocks buffer decoding.
+ * Generates an equal-power fade-in or fade-out gain curve
+ * so overlapping songs keep constant perceived loudness with zero dip or bump.
+ */
+function buildEqualPowerCurve(
+  direction: "in" | "out",
+  targetVol: number,
+  steps = 64,
+): Float32Array<ArrayBuffer> {
+  const curve = new Float32Array(new ArrayBuffer(steps * 4));
+  for (let i = 0; i < steps; i++) {
+    const t = i / (steps - 1);
+    const v =
+      direction === "in"
+        ? Math.sin(t * Math.PI * 0.5)
+        : Math.cos(t * Math.PI * 0.5);
+    curve[i] = Math.max(0.0001, v * targetVol);
+  }
+  return curve;
+}
+
+/**
+ * Dual-Deck Seamless Crossfade Music Engine (Web Audio API + Dual HTML5 fallback).
+ * Guarantees zero blank silence between loop rounds and a lush 3s fade-in on entry.
  */
 export function MusicPlayer({
   handleRef,
   music,
   activeTrackUrl,
 }: MusicPlayerProps) {
-  const fallbackAudioRef = useRef<HTMLAudioElement | null>(null);
+  const deckARef = useRef<HTMLAudioElement | null>(null);
+  const deckBRef = useRef<HTMLAudioElement | null>(null);
+
   const ctxRef = useRef<AudioContext | null>(null);
-  const gainRef = useRef<GainNode | null>(null);
-  const sourceRef = useRef<AudioBufferSourceNode | null>(null);
   const bufferCacheRef = useRef<Map<string, AudioBuffer>>(new Map());
   const activeUrlRef = useRef<string | null>(null);
   const startedRef = useRef(false);
-  const fallbackFadeRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const sessionIdRef = useRef(0);
+
+  // Active Web Audio deck nodes
+  const activeNodesRef = useRef<{ source: AudioBufferSourceNode; gain: GainNode }[]>([]);
+  const nextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Dual HTML5 fallback state
+  const htmlMonitorRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const htmlActiveDeckRef = useRef<"A" | "B">("A");
+  const htmlSwitchingRef = useRef(false);
+  const htmlFadeTimersRef = useRef<ReturnType<typeof setInterval>[]>([]);
 
   const defaultSrc =
     activeTrackUrl || music.main_track_url || music.intro_track_url || null;
@@ -87,6 +127,55 @@ export function MusicPlayer({
     1,
     Math.max(0.05, Number(music.default_volume ?? 0.45)),
   );
+
+  const clearTimers = () => {
+    if (nextTimerRef.current) {
+      clearTimeout(nextTimerRef.current);
+      nextTimerRef.current = null;
+    }
+    if (htmlMonitorRef.current) {
+      clearInterval(htmlMonitorRef.current);
+      htmlMonitorRef.current = null;
+    }
+    htmlFadeTimersRef.current.forEach(clearInterval);
+    htmlFadeTimersRef.current = [];
+  };
+
+  const stopAllWebAudio = (fadeOutSec = 0) => {
+    const ctx = ctxRef.current;
+    const nodes = activeNodesRef.current;
+    activeNodesRef.current = [];
+    for (const n of nodes) {
+      try {
+        if (ctx && fadeOutSec > 0) {
+          const now = ctx.currentTime;
+          n.gain.gain.cancelScheduledValues(now);
+          n.gain.gain.setValueAtTime(Math.max(0.0001, n.gain.gain.value), now);
+          n.gain.gain.linearRampToValueAtTime(0.0001, now + fadeOutSec);
+          n.source.stop(now + fadeOutSec + 0.05);
+        } else {
+          n.source.stop();
+          n.source.disconnect();
+          n.gain.disconnect();
+        }
+      } catch {
+        // Already stopped
+      }
+    }
+  };
+
+  const stopAllHtmlAudio = () => {
+    [deckARef.current, deckBRef.current].forEach((el) => {
+      if (!el) return;
+      try {
+        el.pause();
+        el.currentTime = 0;
+        el.volume = 0;
+      } catch {
+        // Ignore
+      }
+    });
+  };
 
   const ensureContext = () => {
     if (typeof window === "undefined") return null;
@@ -96,17 +185,159 @@ export function MusicPlayer({
         (window as unknown as { webkitAudioContext?: typeof AudioContext })
           .webkitAudioContext;
       if (!Ctx) return null;
-      const ctx = new Ctx();
-      const gain = ctx.createGain();
-      gain.gain.value = 0.0001;
-      gain.connect(ctx.destination);
-      ctxRef.current = ctx;
-      gainRef.current = gain;
+      ctxRef.current = new Ctx();
     }
     if (ctxRef.current.state === "suspended") {
       ctxRef.current.resume().catch(() => {});
     }
     return ctxRef.current;
+  };
+
+  /**
+   * Schedules one round of a Web Audio buffer and recursively queues
+   * an overlapping equal-power crossfade into the next round BEFORE it ends.
+   */
+  const playWebAudioRound = (
+    buffer: AudioBuffer,
+    bounds: { start: number; end: number },
+    fadeInSec: number,
+    mySession: number,
+  ) => {
+    const ctx = ctxRef.current;
+    if (!ctx || sessionIdRef.current !== mySession || !startedRef.current) {
+      return;
+    }
+
+    const playableLen = Math.max(1, bounds.end - bounds.start);
+    const crossfadeSec = Math.min(LOOP_CROSSFADE_SEC, playableLen * 0.25);
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+
+    const gain = ctx.createGain();
+    source.connect(gain);
+    gain.connect(ctx.destination);
+
+    const now = ctx.currentTime;
+    const effectiveFadeIn = Math.min(fadeInSec, playableLen * 0.35);
+
+    // Fade in smoothly using equal-power curve
+    gain.gain.setValueCurveAtTime(
+      buildEqualPowerCurve("in", targetVol),
+      now,
+      Math.max(0.1, effectiveFadeIn),
+    );
+
+    // Schedule fade-out at tail so it overlaps next round seamlessly
+    const fadeOutStart = now + playableLen - crossfadeSec;
+    gain.gain.setValueCurveAtTime(
+      buildEqualPowerCurve("out", targetVol),
+      Math.max(now + effectiveFadeIn + 0.05, fadeOutStart),
+      crossfadeSec,
+    );
+
+    source.start(now, bounds.start, playableLen);
+    const entry = { source, gain };
+    activeNodesRef.current.push(entry);
+
+    source.onended = () => {
+      try {
+        source.disconnect();
+        gain.disconnect();
+      } catch {
+        // Ignore
+      }
+      activeNodesRef.current = activeNodesRef.current.filter((x) => x !== entry);
+    };
+
+    // Queue next overlapping deck slightly early to guarantee zero gap
+    const nextDelayMs = Math.max(500, (playableLen - crossfadeSec) * 1000);
+    nextTimerRef.current = setTimeout(() => {
+      playWebAudioRound(buffer, bounds, crossfadeSec, mySession);
+    }, nextDelayMs);
+  };
+
+  /**
+   * Dual HTML5 <audio> crossfade fallback (used only if CORS blocks Web Audio decode).
+   */
+  const startHtmlDualLoop = (url: string, mySession: number) => {
+    const a = deckARef.current;
+    const b = deckBRef.current;
+    if (!a || !b) return;
+
+    a.src = url;
+    b.src = url;
+    a.loop = false;
+    b.loop = false;
+    a.volume = 0;
+    b.volume = 0;
+    htmlActiveDeckRef.current = "A";
+    htmlSwitchingRef.current = false;
+
+    const fadeElement = (
+      el: HTMLAudioElement,
+      from: number,
+      to: number,
+      sec: number,
+      onDone?: () => void,
+    ) => {
+      const steps = 28;
+      const ms = (sec * 1000) / steps;
+      let i = 0;
+      const id = setInterval(() => {
+        i += 1;
+        const t = i / steps;
+        const eased =
+          to > from
+            ? Math.sin(t * Math.PI * 0.5)
+            : Math.cos(t * Math.PI * 0.5);
+        el.volume = Math.max(
+          0,
+          Math.min(1, to > from ? from + (to - from) * eased : to + (from - to) * eased),
+        );
+        if (i >= steps) {
+          clearInterval(id);
+          onDone?.();
+        }
+      }, ms);
+      htmlFadeTimersRef.current.push(id);
+    };
+
+    a.play()
+      .then(() => {
+        fadeElement(a, 0, targetVol, INITIAL_FADE_IN_SEC);
+      })
+      .catch(() => {});
+
+    htmlMonitorRef.current = setInterval(() => {
+      if (sessionIdRef.current !== mySession || !startedRef.current) return;
+      const curr = htmlActiveDeckRef.current === "A" ? a : b;
+      const next = htmlActiveDeckRef.current === "A" ? b : a;
+      if (
+        !htmlSwitchingRef.current &&
+        curr.duration > 6 &&
+        curr.duration - curr.currentTime <= LOOP_CROSSFADE_SEC
+      ) {
+        htmlSwitchingRef.current = true;
+        next.currentTime = 0;
+        next.volume = 0;
+        next
+          .play()
+          .then(() => {
+            fadeElement(next, 0, targetVol, LOOP_CROSSFADE_SEC);
+            fadeElement(curr, curr.volume, 0, LOOP_CROSSFADE_SEC, () => {
+              curr.pause();
+              curr.currentTime = 0;
+              htmlActiveDeckRef.current =
+                htmlActiveDeckRef.current === "A" ? "B" : "A";
+              htmlSwitchingRef.current = false;
+            });
+          })
+          .catch(() => {
+            htmlSwitchingRef.current = false;
+          });
+      }
+    }, 150);
   };
 
   const fetchAndDecode = async (url: string): Promise<AudioBuffer | null> => {
@@ -118,7 +349,7 @@ export function MusicPlayer({
       const res = await fetch(url, { mode: "cors" });
       if (!res.ok) throw new Error("fetch failed");
       const arr = await res.arrayBuffer();
-      const decoded = await ctx.decodeAudioData(arr);
+      const decoded = await ctx.decodeAudioData(arr.slice(0));
       bufferCacheRef.current.set(url, decoded);
       return decoded;
     } catch {
@@ -126,81 +357,35 @@ export function MusicPlayer({
     }
   };
 
-  const startBuffer = (buffer: AudioBuffer, fadeSeconds: number) => {
-    const ctx = ctxRef.current;
-    const gain = gainRef.current;
-    if (!ctx || !gain) return;
+  const playTrack = (url: string, fadeInSec: number) => {
+    clearTimers();
+    stopAllWebAudio(0.6);
+    stopAllHtmlAudio();
 
-    try {
-      sourceRef.current?.stop();
-      sourceRef.current?.disconnect();
-    } catch {
-      // Already stopped
-    }
-
-    const { start, end } = findTrimBounds(buffer);
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    source.loop = true;
-    source.loopStart = start;
-    source.loopEnd = end;
-    source.connect(gain);
-
-    const now = ctx.currentTime;
-    gain.gain.cancelScheduledValues(now);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(targetVol, now + fadeSeconds);
-
-    source.start(now, start);
-    sourceRef.current = source;
-  };
-
-  const startFallbackHtmlAudio = (url: string, fadeSeconds: number) => {
-    const audio = fallbackAudioRef.current;
-    if (!audio) return;
-    audio.src = url;
-    audio.loop = true;
-    audio.volume = 0;
-    audio
-      .play()
-      .then(() => {
-        if (fallbackFadeRef.current) clearInterval(fallbackFadeRef.current);
-        const steps = 32;
-        const stepMs = (fadeSeconds * 1000) / steps;
-        let step = 0;
-        fallbackFadeRef.current = setInterval(() => {
-          step += 1;
-          audio.volume = Math.min(targetVol, (step / steps) * targetVol);
-          if (step >= steps && fallbackFadeRef.current) {
-            clearInterval(fallbackFadeRef.current);
-            fallbackFadeRef.current = null;
-          }
-        }, stepMs);
-      })
-      .catch(() => {});
-  };
-
-  const playUrl = (url: string, fadeSeconds = 3.0) => {
     activeUrlRef.current = url;
+    sessionIdRef.current += 1;
+    const mySession = sessionIdRef.current;
+
     const cached = bufferCacheRef.current.get(url);
     if (cached) {
-      startBuffer(cached, fadeSeconds);
+      const bounds = findMusicalBounds(cached);
+      playWebAudioRound(cached, bounds, fadeInSec, mySession);
       return;
     }
 
-    // Start decoding asynchronously; AudioContext is already unlocked by user click!
+    // Decode into Web Audio buffer (AudioContext is already unlocked by click)
     fetchAndDecode(url).then((decoded) => {
-      // Ignore if track changed while loading
-      if (activeUrlRef.current !== url || !startedRef.current) return;
+      if (sessionIdRef.current !== mySession || !startedRef.current) return;
       if (decoded) {
-        startBuffer(decoded, fadeSeconds);
+        const bounds = findMusicalBounds(decoded);
+        playWebAudioRound(decoded, bounds, fadeInSec, mySession);
       } else {
-        startFallbackHtmlAudio(url, fadeSeconds);
+        startHtmlDualLoop(url, mySession);
       }
     });
   };
 
-  // Expose imperative handle to ExperienceShell / OpeningScene
+  // Expose imperative handle
   useEffect(() => {
     handleRef.current = {
       unlockAndPlay: (trackUrl?: string | null) => {
@@ -208,38 +393,26 @@ export function MusicPlayer({
         const url = trackUrl || defaultSrc;
         if (!url) return;
         startedRef.current = true;
-        // MUST run synchronously inside the click handler!
+        // Unlock AudioContext synchronously inside user click gesture!
         ensureContext();
-        playUrl(url, 3.0);
+        playTrack(url, INITIAL_FADE_IN_SEC);
       },
       switchTrack: (trackUrl: string | null) => {
         if (!music.enabled || !startedRef.current || !trackUrl) return;
         if (trackUrl === activeUrlRef.current) return;
-        const gain = gainRef.current;
-        const ctx = ctxRef.current;
-        if (gain && ctx && sourceRef.current) {
-          const now = ctx.currentTime;
-          gain.gain.cancelScheduledValues(now);
-          gain.gain.setValueAtTime(gain.gain.value, now);
-          gain.gain.linearRampToValueAtTime(0.0001, now + 0.7);
-          setTimeout(() => playUrl(trackUrl, 2.2), 720);
-        } else {
-          playUrl(trackUrl, 2.2);
-        }
+        playTrack(trackUrl, 2.4);
       },
     };
   });
 
-  // Pre-fetch & pre-decode main track while user is still on the intro screen
+  // Pre-fetch raw audio bytes while user views the prison intro screen
   useEffect(() => {
     if (!music.enabled || !defaultSrc) return;
     let cancelled = false;
     fetch(defaultSrc, { mode: "cors" })
       .then((res) => (res.ok ? res.arrayBuffer() : null))
       .then(async (arr) => {
-        if (!arr || cancelled) return;
-        if (typeof window === "undefined") return;
-        // Decode with an OfflineAudioContext so we don't even touch autoplay before click
+        if (!arr || cancelled || typeof window === "undefined") return;
         const Offline =
           window.OfflineAudioContext ||
           (
@@ -248,21 +421,19 @@ export function MusicPlayer({
             }
           ).webkitOfflineAudioContext;
         if (!Offline) return;
-        const tmp = new Offline(2, 44100, 44100);
-        const decoded = await tmp.decodeAudioData(arr);
+        const decoder = new Offline(2, 1, 44100);
+        const decoded = await decoder.decodeAudioData(arr.slice(0));
         if (!cancelled) {
           bufferCacheRef.current.set(defaultSrc, decoded);
         }
       })
-      .catch(() => {
-        // Fallback audio element handles playback if CORS blocks pre-decode
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
   }, [music.enabled, defaultSrc]);
 
-  // Smoothly switch if activeTrackUrl changes (e.g. opening Final Letter with a finale track)
+  // Smoothly crossfade if activeTrackUrl changes (e.g. finale track)
   useEffect(() => {
     if (startedRef.current && activeTrackUrl) {
       handleRef.current?.switchTrack(activeTrackUrl);
@@ -272,10 +443,10 @@ export function MusicPlayer({
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      if (fallbackFadeRef.current) clearInterval(fallbackFadeRef.current);
+      clearTimers();
+      stopAllWebAudio(0);
+      stopAllHtmlAudio();
       try {
-        sourceRef.current?.stop();
-        sourceRef.current?.disconnect();
         ctxRef.current?.close();
       } catch {
         // Ignore
@@ -286,13 +457,21 @@ export function MusicPlayer({
   if (!music.enabled || !defaultSrc) return null;
 
   return (
-    <audio
-      ref={fallbackAudioRef}
-      loop
-      playsInline
-      preload="auto"
-      className="hidden"
-      aria-hidden="true"
-    />
+    <>
+      <audio
+        ref={deckARef}
+        playsInline
+        preload="auto"
+        className="hidden"
+        aria-hidden="true"
+      />
+      <audio
+        ref={deckBRef}
+        playsInline
+        preload="auto"
+        className="hidden"
+        aria-hidden="true"
+      />
+    </>
   );
 }
