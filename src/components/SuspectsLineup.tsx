@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ShieldAlert, User, X } from "lucide-react";
+import { Check, Download, Loader2, ShieldAlert, User, X } from "lucide-react";
+import { downloadSuspectPoster } from "@/lib/downloadGroupPhoto";
 import {
   UI_COPY,
   isArabicScript,
@@ -34,6 +35,26 @@ export function SuspectsLineup({
 }: SuspectsLineupProps) {
   const copy = UI_COPY[locale].lineup;
   const [selected, setSelected] = useState<GroupMember | null>(null);
+  const [downloadingSlot, setDownloadingSlot] = useState<number | null>(null);
+  const [savedSlot, setSavedSlot] = useState<number | null>(null);
+
+  const handleDownloadPoster = async (
+    e: React.MouseEvent,
+    member: GroupMember,
+  ) => {
+    e.stopPropagation();
+    if (downloadingSlot !== null) return;
+    setDownloadingSlot(member.slot_number);
+    try {
+      const res = await downloadSuspectPoster({ member, settings });
+      if (res === "downloaded") {
+        setSavedSlot(member.slot_number);
+        setTimeout(() => setSavedSlot((s) => (s === member.slot_number ? null : s)), 2600);
+      }
+    } finally {
+      setDownloadingSlot(null);
+    }
+  };
 
   const isLineup = groupPhoto.enable_lineup_style;
   const mode = groupPhoto.display_mode;
@@ -260,6 +281,33 @@ export function SuspectsLineup({
                             #{formatNum(m.suspect_number)}
                           </span>
                         )}
+
+                        {/* Tiny personal keepsake poster download icon */}
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onClick={(e) => handleDownloadPoster(e, m)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              void handleDownloadPoster(
+                                e as unknown as React.MouseEvent,
+                                m,
+                              );
+                            }
+                          }}
+                          title={copy.downloadCard}
+                          aria-label={`${copy.downloadCard} — ${displayName}`}
+                          className="absolute end-2 top-2 z-10 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-[var(--palette-gold)]/55 bg-black/70 text-[var(--palette-gold)] shadow-md backdrop-blur-sm transition hover:scale-110 hover:bg-[var(--palette-burgundy)] hover:text-[var(--palette-cream)]"
+                        >
+                          {downloadingSlot === m.slot_number ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : savedSlot === m.slot_number ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-300" />
+                          ) : (
+                            <Download className="h-3.5 w-3.5" />
+                          )}
+                        </span>
                       </div>
 
                       {/* Classic Mugshot Booking Placard */}
@@ -415,6 +463,27 @@ export function SuspectsLineup({
                   )}
                 </div>
               )}
+              <div className="mt-5 flex justify-center">
+                <button
+                  type="button"
+                  onClick={(e) => handleDownloadPoster(e, selected)}
+                  disabled={downloadingSlot === selected.slot_number}
+                  className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full border border-[var(--palette-gold)]/65 bg-[var(--palette-burgundy)] px-5 py-2 text-xs font-medium uppercase tracking-[0.16em] text-[var(--palette-cream)] shadow-md transition hover:brightness-110 active:scale-95 disabled:opacity-60"
+                >
+                  {downloadingSlot === selected.slot_number ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--palette-gold)]" />
+                  ) : savedSlot === selected.slot_number ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-300" />
+                  ) : (
+                    <Download className="h-3.5 w-3.5 text-[var(--palette-gold)]" />
+                  )}
+                  <span>
+                    {savedSlot === selected.slot_number
+                      ? copy.savedCard
+                      : copy.downloadCard}
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
