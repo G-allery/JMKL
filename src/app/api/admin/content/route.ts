@@ -112,6 +112,30 @@ export async function POST(req: Request) {
         break;
       }
 
+      case "reorder_albums": {
+        const items = Array.isArray(payload) ? payload : [];
+        for (const item of items) {
+          const { error } = await supabase
+            .from("memory_albums")
+            .update({ sort_order: Number(item.sort_order ?? 0) })
+            .eq("id", item.id);
+          if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+        }
+        break;
+      }
+
+      case "reorder_photos": {
+        const items = Array.isArray(payload) ? payload : [];
+        for (const item of items) {
+          const { error } = await supabase
+            .from("memory_photos")
+            .update({ sort_order: Number(item.sort_order ?? 0) })
+            .eq("id", item.id);
+          if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+        }
+        break;
+      }
+
       case "create_photo": {
         const { data, error } = await supabase
           .from("memory_photos")
