@@ -46,7 +46,11 @@ export function SuspectsLineup({
     pickOriginal(m.name_en, m.name_ar) ||
     copy.memberPlaceholder(m.slot_number);
 
-  const getCharge = (m: GroupMember) => pickOriginal(m.charge_en, m.charge_ar);
+  const getCharges = (m: GroupMember): string[] =>
+    pickOriginal(m.charge_en, m.charge_ar)
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
 
   return (
     <section
@@ -172,7 +176,7 @@ export function SuspectsLineup({
                 {/* Suspect booking strip below complete photo */}
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-8">
                   {members.map((m) => {
-                    const charge = getCharge(m);
+                    const charges = getCharges(m);
                     return (
                       <button
                         key={m.id}
@@ -188,11 +192,16 @@ export function SuspectsLineup({
                         <span className="mt-1 line-clamp-1 font-editorial text-sm font-semibold text-[var(--palette-cream)]">
                           {getDisplayName(m)}
                         </span>
-                        {isLineup && groupPhoto.show_charges && m.show_charge && charge && (
-                          <span className="mt-1 line-clamp-2 text-[10px] leading-snug text-[var(--palette-cream)]/60">
-                            {charge}
-                          </span>
-                        )}
+                        {isLineup &&
+                          groupPhoto.show_charges &&
+                          m.show_charge &&
+                          charges.length > 0 && (
+                            <span className="mt-1.5 rounded-sm border border-[#a83244]/50 bg-[#641E2B]/35 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-[#f3d6cc]">
+                              {charges.length === 1
+                                ? "1 charge"
+                                : `${formatNum(charges.length)} charges`}
+                            </span>
+                          )}
                       </button>
                     );
                   })}
@@ -202,7 +211,7 @@ export function SuspectsLineup({
               /* MODE 2 & 3: 8 INDIVIDUAL PORTRAITS (optionally over custom background) */
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 lg:gap-5">
                 {members.map((m) => {
-                  const charge = getCharge(m);
+                  const charges = getCharges(m);
                   const displayName = getDisplayName(m);
                   return (
                     <button
@@ -276,12 +285,31 @@ export function SuspectsLineup({
                         {isLineup &&
                           groupPhoto.show_charges &&
                           m.show_charge && (
-                            <p
-                              dir={isArabicScript(charge || "") ? "rtl" : "ltr"}
-                              className="mt-1.5 line-clamp-2 border-t border-[var(--palette-charcoal)]/15 pt-1.5 text-[10px] leading-snug text-[var(--palette-charcoal)]/72 sm:text-[11px]"
-                            >
-                              {charge || copy.emptyCharge}
-                            </p>
+                            <div className="mt-2 border-t border-[var(--palette-charcoal)]/15 pt-2">
+                              {charges.length === 0 ? (
+                                <p className="text-[10px] italic text-[var(--palette-charcoal)]/55">
+                                  {copy.emptyCharge}
+                                </p>
+                              ) : (
+                                <ul className="space-y-1">
+                                  {charges.slice(0, 2).map((c, idx) => (
+                                    <li
+                                      key={idx}
+                                      dir={isArabicScript(c) ? "rtl" : "ltr"}
+                                      className="flex items-start gap-1.5 rounded-[2px] border border-[var(--palette-burgundy)]/18 bg-[var(--palette-burgundy)]/[0.06] px-1.5 py-1 text-[10px] leading-snug text-[var(--palette-charcoal)]/85 sm:text-[10.5px]"
+                                    >
+                                      <span className="mt-[2px] inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--palette-burgundy)]" />
+                                      <span className="line-clamp-2">{c}</span>
+                                    </li>
+                                  ))}
+                                  {charges.length > 2 && (
+                                    <li className="pt-0.5 text-center font-mono text-[9px] font-semibold uppercase tracking-widest text-[var(--palette-burgundy)]">
+                                      {copy.moreCharges(charges.length - 2)}
+                                    </li>
+                                  )}
+                                </ul>
+                              )}
+                            </div>
                           )}
                       </div>
                     </button>
@@ -351,13 +379,40 @@ export function SuspectsLineup({
               </h3>
 
               {isLineup && groupPhoto.show_charges && selected.show_charge && (
-                <div className="mt-4 rounded-sm border border-[var(--palette-burgundy)]/20 bg-[var(--palette-burgundy)]/5 p-3.5">
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--palette-burgundy)]">
-                    {copy.chargesLabel}
-                  </p>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[var(--palette-charcoal)]/85">
-                    {getCharge(selected) || copy.emptyCharge}
-                  </p>
+                <div className="mt-5 rounded-sm border border-[var(--palette-burgundy)]/30 bg-[#fbf6ec] p-4 shadow-inner">
+                  <div className="mb-3 flex items-center justify-between border-b border-dashed border-[var(--palette-burgundy)]/30 pb-2">
+                    <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--palette-burgundy)]">
+                      {copy.chargeSheetTitle}
+                    </p>
+                    <span className="rounded-sm bg-[var(--palette-burgundy)] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-widest text-[var(--palette-cream)]">
+                      {formatNum(getCharges(selected).length)}{" "}
+                      {copy.chargesLabel}
+                    </span>
+                  </div>
+
+                  {getCharges(selected).length === 0 ? (
+                    <p className="text-sm italic text-[var(--palette-charcoal)]/60">
+                      {copy.emptyCharge}
+                    </p>
+                  ) : (
+                    <ol className="space-y-2.5">
+                      {getCharges(selected).map((c, idx) => (
+                        <li
+                          key={idx}
+                          dir={isArabicScript(c) ? "rtl" : "ltr"}
+                          className="flex items-start gap-2.5 rounded-sm border-s-2 border-[var(--palette-burgundy)] bg-[var(--palette-burgundy)]/[0.06] px-3 py-2"
+                        >
+                          <span className="mt-0.5 shrink-0 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--palette-burgundy)]">
+                            {copy.countPrefix}{" "}
+                            {formatNum(String(idx + 1).padStart(2, "0"))}
+                          </span>
+                          <span className="text-sm leading-relaxed text-[var(--palette-charcoal)]/90">
+                            {c}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
                 </div>
               )}
             </div>

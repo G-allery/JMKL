@@ -270,17 +270,80 @@ export function TabGroupPhoto({
                     </label>
                   </div>
 
-                  <Field label="Charge">
-                    <input
-                      dir="auto"
-                      className={inputClass}
-                      value={m.charge_en || m.charge_ar}
-                      placeholder="e.g., Guilty of disappearing from the group chat."
-                      onChange={(e) =>
-                        update({ charge_en: e.target.value, charge_ar: "" })
-                      }
-                    />
-                  </Field>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#C5A46D]">
+                        Charges (Multiple Allowed)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const existing = (m.charge_en || m.charge_ar || "")
+                            .split(/\r?\n/)
+                            .map((s) => s.trim())
+                            .filter(Boolean);
+                          update({
+                            charge_en: [...existing, "New charge"].join("\n"),
+                            charge_ar: "",
+                          });
+                        }}
+                        className="rounded-sm border border-[#C5A46D]/45 bg-[#641E2B]/40 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-[#F3EBDD] transition hover:bg-[#641E2B]"
+                      >
+                        + Add Charge
+                      </button>
+                    </div>
+
+                    {(() => {
+                      const list = (m.charge_en || m.charge_ar || "")
+                        .split(/\r?\n/)
+                        .map((s) => s.trim())
+                        .filter(Boolean);
+                      const rows = list.length > 0 ? list : [""];
+                      return (
+                        <div className="space-y-1.5">
+                          {rows.map((chargeText, cIdx) => (
+                            <div key={cIdx} className="flex items-center gap-1.5">
+                              <span className="w-6 shrink-0 font-mono text-[10px] text-[#C5A46D]/75">
+                                {String(cIdx + 1).padStart(2, "0")}.
+                              </span>
+                              <input
+                                dir="auto"
+                                className={inputClass}
+                                value={chargeText}
+                                placeholder="e.g., Guilty of disappearing from the group chat."
+                                onChange={(e) => {
+                                  const nextList = [...rows];
+                                  nextList[cIdx] = e.target.value;
+                                  update({
+                                    charge_en: nextList.join("\n"),
+                                    charge_ar: "",
+                                  });
+                                }}
+                              />
+                              {rows.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const nextList = rows.filter(
+                                      (_, i) => i !== cIdx,
+                                    );
+                                    update({
+                                      charge_en: nextList.join("\n"),
+                                      charge_ar: "",
+                                    });
+                                  }}
+                                  className="flex h-9 w-8 shrink-0 items-center justify-center rounded-sm border border-[#641E2B]/60 text-xs text-[#F3EBDD]/70 hover:bg-[#641E2B] hover:text-[#F3EBDD]"
+                                  aria-label="Remove charge"
+                                >
+                                  ×
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </div>
                 </div>
               </div>
             );

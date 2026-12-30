@@ -38,12 +38,10 @@ export function OpeningScene({
   const handleProceed = (withSound: boolean) => {
     if (unlocking || exiting) return;
     setUnlocking(true);
-    if (withSound) {
-      // Must run synchronously inside click handler for mobile/desktop autoplay
-      onUnlockAudio();
-      if (sfxEnabled) {
-        playCellUnlock(0.32);
-      }
+    // Start looping background music synchronously on both Enter and Skip intro
+    onUnlockAudio();
+    if (withSound && sfxEnabled) {
+      playCellUnlock(0.32);
     }
     // Brief lock-click beat, then iron bars slide apart dramatically
     setTimeout(() => setBarsOpen(true), 120);

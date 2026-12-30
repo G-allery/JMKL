@@ -9,6 +9,7 @@ import {
   ChevronRight,
   FolderOpen,
   Images,
+  Lock,
   X,
 } from "lucide-react";
 import {
@@ -44,6 +45,7 @@ const TILTS = [
 
 const INITIAL_BATCH = 6;
 const LOAD_STEP = 9;
+const DONE_ALBUMS_KEY = "usual_eight_done_albums";
 
 export function MemoryRoom({
   settings,
@@ -58,7 +60,36 @@ export function MemoryRoom({
   const [view, setView] = useState<string>("shelves");
   const [visibleCount, setVisibleCount] = useState<number>(INITIAL_BATCH);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [doneAlbumIds, setDoneAlbumIds] = useState<string[]>([]);
   const touchStartX = useRef<number | null>(null);
+  const scrollBeforeExpandRef = useRef<number | null>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(DONE_ALBUMS_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setDoneAlbumIds(parsed);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const markAlbumDone = (albumId: string) => {
+    if (!albumId || albumId === "shelves" || albumId === "all") return;
+    setDoneAlbumIds((prev) => {
+      if (prev.includes(albumId)) return prev;
+      const next = [...prev, albumId];
+      try {
+        window.localStorage.setItem(DONE_ALBUMS_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  };
 
   const albumMap = useMemo(
     () => new Map(albums.map((a) => [a.id, a])),
@@ -124,10 +155,55 @@ export function MemoryRoom({
   const currentPhoto =
     lightboxIdx !== null ? activePhotos[lightboxIdx] ?? null : null;
 
-  const selectView = (nextView: string) => {
+  const selectView = (nextView: string, shouldScrollTop = false) => {
+    scrollBeforeExpandRef.current = null;
     setView(nextView);
     setVisibleCount(INITIAL_BATCH);
+    if (shouldScrollTop && sectionRef.current) {
+      sectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
   };
+
+  const finishAlbumToShelves = () => {
+    if (view !== "shelves" && view !== "all") {
+      markAlbumDone(view);
+    }
+    selectView("shelves", true);
+  };
+
+  const handleLoadMore = () => {
+    if (scrollBeforeExpandRef.current === null) {
+      scrollBeforeExpandRef.current = window.scrollY;
+    }
+    setVisibleCount((c) => c + LOAD_STEP);
+  };
+
+  const handleShowLess = () => {
+    setVisibleCount(INITIAL_BATCH);
+    const savedY = scrollBeforeExpandRef.current;
+    scrollBeforeExpandRef.current = null;
+    requestAnimationFrame(() => {
+      if (savedY !== null) {
+        window.scrollTo({ top: savedY, behavior: "smooth" });
+      } else if (sectionRef.current) {
+        sectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+  };
+
+  // Auto-mark album as done if the visitor views the very last photo in the lightbox
+  useEffect(() => {
+    if (
+      lightboxIdx !== null &&
+      view !== "shelves" &&
+      view !== "all" &&
+      activePhotos.length > 0 &&
+      lightboxIdx === activePhotos.length - 1
+    ) {
+      markAlbumDone(view);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lightboxIdx, view, activePhotos.length]);
 
   const goNext = () => {
     if (activePhotos.length === 0) return;
@@ -159,6 +235,7 @@ export function MemoryRoom({
 
   return (
     <section
+      ref={sectionRef}
       id="memories"
       className="relative overflow-hidden px-5 py-20 sm:px-8 sm:py-28"
     >
@@ -278,6 +355,7 @@ export function MemoryRoom({
                   const cover = stack.photos[0];
                   const second = stack.photos[1];
                   const title = pickText(locale, stack.titleEn, stack.titleAr);
+                  const isDone = doneAlbumIds.includes(stack.id);
                   return (
                     <button
                       key={stack.id}
@@ -300,7 +378,9 @@ export function MemoryRoom({
                               src={second.image_url}
                               alt=""
                               loading="lazy"
-                              className="h-full w-full object-cover opacity-75"
+                              className={`h-full w-full object-cover opacity-75 ${
+                                isDone ? "grayscale-[65%] brightness-75" : ""
+                              }`}
                             />
                           </div>
                         )}
@@ -314,9 +394,34 @@ export function MemoryRoom({
                               src={cover.image_url}
                               alt={title}
                               loading="lazy"
-                              className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                              className={`h-full w-full object-cover transition duration-500 group-hover:scale-105 ${
+                                isDone ? "grayscale-[70%] brightness-60" : ""
+                              }`}
                             />
-                            <span className="absolute end-2.5 top-2.5 rounded-sm border border-[var(--palette-gold)]/55 bg-[var(--palette-charcoal)]/85 px-2.5 py-0.5 font-mono text-[10px] tracking-wider text-[var(--palette-gold)] backdrop-blur-sm">
+
+                            {/* Jail / Iron Bars overlay when album is seen & done */}
+                            {isDone && (
+                              <div
+                                className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/28"
+                                aria-hidden="true"
+                              >
+                                <div className="absolute inset-0 flex justify-evenly">
+                                  {Array.from({ length: 6 }, (_, b) => (
+                                    <span
+                                      key={b}
+                                      className="prison-bar h-full w-[5px] opacity-80"
+                                    />
+                                  ))}
+                                </div>
+                                <span className="absolute inset-x-0 top-[26%] h-[3px] bg-gradient-to-b from-[#453e37] to-[#0a0908] opacity-80" />
+                                <span className="absolute inset-x-0 bottom-[26%] h-[3px] bg-gradient-to-b from-[#453e37] to-[#0a0908] opacity-80" />
+                                <span className="relative z-10 -rotate-12 rounded-sm border-2 border-[#b5374a] bg-[#641E2B]/90 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#f7ddd4] shadow-xl">
+                                  {copy.caseClosedStamp}
+                                </span>
+                              </div>
+                            )}
+
+                            <span className="absolute end-2.5 top-2.5 z-20 rounded-sm border border-[var(--palette-gold)]/55 bg-[var(--palette-charcoal)]/85 px-2.5 py-0.5 font-mono text-[10px] tracking-wider text-[var(--palette-gold)] backdrop-blur-sm">
                               {copy.photoCount(stack.photos.length)}
                             </span>
                           </div>
@@ -326,8 +431,15 @@ export function MemoryRoom({
                       <h3 className="font-editorial mt-5 text-2xl text-[var(--palette-cream)] transition group-hover:text-[var(--palette-gold)]">
                         {title}
                       </h3>
-                      <span className="mt-1 text-[11px] uppercase tracking-[0.2em] text-[var(--palette-gold)]/70">
-                        {copy.openAlbum}
+                      <span
+                        className={`mt-1 inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.2em] ${
+                          isDone
+                            ? "text-[#e39ca6]"
+                            : "text-[var(--palette-gold)]/70"
+                        }`}
+                      >
+                        {isDone && <Lock className="h-3 w-3" />}
+                        {isDone ? copy.reopenAlbum : copy.openAlbum}
                       </span>
                     </button>
                   );
@@ -420,32 +532,41 @@ export function MemoryRoom({
                   })}
                 </div>
 
-                {/* Load More / Collapse controls — prevents endless scrolling */}
-                {activePhotos.length > INITIAL_BATCH && (
-                  <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
-                    {remaining > 0 && (
+                {/* Load More / Show Less / Back to All Albums controls */}
+                <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
+                  {activePhotos.length > INITIAL_BATCH && remaining > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleLoadMore}
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--palette-gold)]/55 bg-[var(--palette-burgundy)]/85 px-6 py-2.5 text-xs uppercase tracking-[0.18em] text-[var(--palette-cream)] transition hover:bg-[var(--palette-burgundy)]"
+                    >
+                      <ChevronDown className="h-4 w-4 text-[var(--palette-gold)]" />
+                      <span>{copy.loadMore(remaining)}</span>
+                    </button>
+                  )}
+
+                  {activePhotos.length > INITIAL_BATCH &&
+                    visibleCount > INITIAL_BATCH && (
                       <button
                         type="button"
-                        onClick={() =>
-                          setVisibleCount((c) => c + LOAD_STEP)
-                        }
-                        className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--palette-gold)]/55 bg-[var(--palette-burgundy)]/85 px-6 py-2.5 text-xs uppercase tracking-[0.18em] text-[var(--palette-cream)] transition hover:bg-[var(--palette-burgundy)]"
-                      >
-                        <ChevronDown className="h-4 w-4 text-[var(--palette-gold)]" />
-                        <span>{copy.loadMore(remaining)}</span>
-                      </button>
-                    )}
-                    {visibleCount > INITIAL_BATCH && (
-                      <button
-                        type="button"
-                        onClick={() => setVisibleCount(INITIAL_BATCH)}
+                        onClick={handleShowLess}
                         className="min-h-[44px] rounded-full border border-[var(--palette-gold)]/30 px-5 py-2.5 text-xs uppercase tracking-[0.18em] text-[var(--palette-cream)]/75 transition hover:border-[var(--palette-gold)] hover:text-[var(--palette-gold)]"
                       >
                         {copy.showLess}
                       </button>
                     )}
-                  </div>
-                )}
+
+                  {albumStacks.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={finishAlbumToShelves}
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--palette-gold)]/55 bg-[var(--palette-forest)]/80 px-6 py-2.5 text-xs font-medium uppercase tracking-[0.18em] text-[var(--palette-cream)] transition hover:bg-[var(--palette-forest)]"
+                    >
+                      <FolderOpen className="h-4 w-4 text-[var(--palette-gold)]" />
+                      <span>{copy.finishAlbumBtn}</span>
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </>

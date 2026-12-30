@@ -57,7 +57,16 @@ export function HeroScrapbook({
         <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-forest)]/45 px-4 py-1.5 text-[11px] uppercase tracking-[0.24em] text-[var(--palette-gold)] backdrop-blur-sm">
           <Sparkles className="h-3 w-3" />
           <span>
-            {pickText(locale, settings.hero_badge_en, settings.hero_badge_ar)}
+            {(() => {
+              const badge = pickText(
+                locale,
+                settings.hero_badge_en,
+                settings.hero_badge_ar,
+              );
+              if (badge === "Christmas & New Year 2027") return "New Year 2027";
+              if (badge === "عيد الميلاد ورأس السنة ٢٠٢٧") return "رأس السنة ٢٠٢٧";
+              return badge;
+            })()}
           </span>
         </div>
 

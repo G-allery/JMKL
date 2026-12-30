@@ -34,8 +34,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     "Different personalities, different stories, countless ridiculous moments. Somehow, we keep finding ourselves in the same picture.",
   hero_body_ar:
     "شخصيات مختلفة، حكايات متباينة، ولحظات لا تُحصى من الجنون والضحك. لكننا بطريقة ما نجد أنفسنا دائماً في نفس الصورة.",
-  hero_badge_en: "Christmas & New Year 2027",
-  hero_badge_ar: "عيد الميلاد ورأس السنة ٢٠٢٧",
+  hero_badge_en: "New Year 2027",
+  hero_badge_ar: "رأس السنة ٢٠٢٧",
   lineup_title_en: "WANTED: THE USUAL EIGHT",
   lineup_title_ar: "مطلوبون: الثمانية المعتادون",
   lineup_subtitle_en:
