@@ -39,8 +39,8 @@ const TABS: { id: AdminTab; label: string; icon: React.ComponentType<{ className
   { id: "general", label: "General", icon: Settings },
   { id: "lineup", label: "Group Photo", icon: Camera },
   { id: "memories", label: "Memories", icon: Images },
-  { id: "messages", label: "Eight Messages", icon: Mail },
-  { id: "final", label: "Final Letter", icon: Feather },
+  { id: "messages", label: "Messages (7)", icon: Mail },
+  { id: "final", label: "Letter #8 (Final)", icon: Feather },
   { id: "music", label: "Music", icon: Music2 },
   { id: "appearance", label: "Appearance", icon: Palette },
 ];

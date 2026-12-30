@@ -1,8 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { ShieldAlert, User, X } from "lucide-react";
-import { UI_COPY, pickText, toArabicDigits } from "@/lib/i18n";
+import { Download, Loader2, ShieldAlert, User, X } from "lucide-react";
+import { downloadGroupMemory } from "@/lib/downloadGroupPhoto";
+import {
+  UI_COPY,
+  isArabicScript,
+  pickOriginal,
+  pickText,
+  toArabicDigits,
+} from "@/lib/i18n";
 import type {
   GroupMember,
   GroupPhotoConfig,
@@ -28,19 +35,33 @@ export function SuspectsLineup({
 }: SuspectsLineupProps) {
   const copy = UI_COPY[locale].lineup;
   const [selected, setSelected] = useState<GroupMember | null>(null);
+  const [downloading, setDownloading] = useState(false);
 
   const isLineup = groupPhoto.enable_lineup_style;
   const mode = groupPhoto.display_mode;
+  const canDownload = Boolean(
+    groupPhoto.complete_photo_url || members.some((m) => Boolean(m.portrait_url)),
+  );
 
   const formatNum = (val: string | number) =>
     locale === "ar" ? toArabicDigits(val) : String(val);
 
+  // Preserve friends' original names regardless of UI language switcher
   const getDisplayName = (m: GroupMember) =>
-    pickText(locale, m.name_en, m.name_ar) ||
+    pickOriginal(m.name_en, m.name_ar) ||
     copy.memberPlaceholder(m.slot_number);
 
   const getCharge = (m: GroupMember) =>
     pickText(locale, m.charge_en, m.charge_ar);
+
+  const handleDownload = async () => {
+    setDownloading(true);
+    try {
+      await downloadGroupMemory({ groupPhoto, members, settings });
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <section
@@ -255,7 +276,14 @@ export function SuspectsLineup({
                               {copy.suspectPrefix} #{formatNum(m.suspect_number)}
                             </p>
                           )}
-                          <h3 className="font-editorial mt-0.5 text-base font-bold leading-tight text-[var(--palette-charcoal)] sm:text-lg">
+                          <h3
+                            dir={isArabicScript(displayName) ? "rtl" : "ltr"}
+                            className={`mt-0.5 text-base font-bold leading-tight text-[var(--palette-charcoal)] sm:text-lg ${
+                              isArabicScript(displayName)
+                                ? "lang-ar-serif"
+                                : "font-editorial"
+                            }`}
+                          >
                             {displayName}
                           </h3>
                         </div>
@@ -275,6 +303,24 @@ export function SuspectsLineup({
             )}
           </div>
         </div>
+
+        {canDownload && (
+          <div className="mt-6 flex justify-center">
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={downloading}
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[var(--palette-gold)]/45 bg-black/45 px-5 py-2 text-xs uppercase tracking-[0.18em] text-[var(--palette-cream)]/90 transition hover:border-[var(--palette-gold)] hover:text-[var(--palette-gold)] disabled:opacity-60"
+            >
+              {downloading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--palette-gold)]" />
+              ) : (
+                <Download className="h-3.5 w-3.5 text-[var(--palette-gold)]" />
+              )}
+              <span>{copy.downloadBtn}</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Suspect Dossier Modal */}

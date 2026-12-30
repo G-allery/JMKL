@@ -226,6 +226,15 @@ export function MemoryRoom({
                   <div
                     className={`relative w-full overflow-hidden bg-[#1e1b18] ${aspectClass}`}
                   >
+                    {photo.album_id && albumMap.get(photo.album_id) && (
+                      <span className="pointer-events-none absolute start-2.5 top-2.5 z-10 rounded-sm border border-[var(--palette-gold)]/55 bg-[var(--palette-charcoal)]/82 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--palette-cream)] shadow-md backdrop-blur-sm">
+                        {pickText(
+                          locale,
+                          albumMap.get(photo.album_id)!.title_en,
+                          albumMap.get(photo.album_id)!.title_ar,
+                        )}
+                      </span>
+                    )}
                     <img
                       src={photo.image_url}
                       alt={caption || "Memory photograph"}

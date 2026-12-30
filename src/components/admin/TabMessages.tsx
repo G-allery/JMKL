@@ -55,12 +55,12 @@ export function TabMessages({
   return (
     <div className="space-y-6">
       <SectionCard
-        title="The Eight Personal Messages"
-        subtitle="Manually add each friend's private message. There is no public submission form. English and Arabic are stored separately and never auto-translated."
+        title="The Seven Group Messages (Letter #08 is Final Letter)"
+        subtitle="Add the seven friends' messages here. Switching the site between English and Arabic translates the website UI only — names and messages always stay in their original writing. Lineup portraits appear automatically above each name unless you upload a custom photo here."
       >
         {/* Slot selector strip */}
-        <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-          {messages.map((m) => (
+        <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+          {messages.slice(0, 7).map((m) => (
             <button
               key={m.slot_number}
               type="button"
@@ -152,7 +152,7 @@ export function TabMessages({
                 <input
                   type="number"
                   min={1}
-                  max={8}
+                  max={7}
                   className={inputClass}
                   value={current.sort_order}
                   onChange={(e) =>

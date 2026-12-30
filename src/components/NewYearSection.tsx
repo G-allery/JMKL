@@ -1,16 +1,32 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { Clock, RotateCcw, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  Camera,
+  Check,
+  Clock,
+  Download,
+  Loader2,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
+import { downloadGroupMemory } from "@/lib/downloadGroupPhoto";
 import { UI_COPY, pickText, toArabicDigits } from "@/lib/i18n";
 import { playWarmChime } from "@/lib/sound";
-import type { AppearanceSettings, Locale, SiteSettings } from "@/lib/types";
+import type {
+  AppearanceSettings,
+  GroupMember,
+  GroupPhotoConfig,
+  Locale,
+  SiteSettings,
+} from "@/lib/types";
 import { FireworksCanvas } from "./FireworksCanvas";
 import { FairyLights, VintageDivider } from "./Decorations";
 
 interface NewYearSectionProps {
   settings: SiteSettings;
+  groupPhoto: GroupPhotoConfig;
+  members: GroupMember[];
   appearance: AppearanceSettings;
   locale: Locale;
   sfxEnabled: boolean;
@@ -43,14 +59,26 @@ function computeTimeParts(targetIso: string): TimeParts {
 
 export function NewYearSection({
   settings,
+  groupPhoto,
+  members,
   appearance,
   locale,
   sfxEnabled,
   onReplayIntro,
 }: NewYearSectionProps) {
   const copy = UI_COPY[locale].newYear;
+  const footerRef = useRef<HTMLElement | null>(null);
   const [time, setTime] = useState<TimeParts | null>(null);
   const [burstKey, setBurstKey] = useState(0);
+  const [launchCoords, setLaunchCoords] = useState<{
+    x: number;
+    y: number;
+    seq: number;
+  } | null>(null);
+  const [cheer, setCheer] = useState<string | null>(null);
+  const [downloadState, setDownloadState] = useState<
+    "idle" | "working" | "done" | "empty" | "error"
+  >("idle");
 
   useEffect(() => {
     const tick = () => setTime(computeTimeParts(settings.target_new_year_at));
@@ -64,15 +92,65 @@ export function NewYearSection({
     return locale === "ar" ? toArabicDigits(s) : s;
   };
 
-  const triggerCelebration = () => {
+  const triggerCelebration = (e: React.MouseEvent) => {
+    e.stopPropagation();
     setBurstKey((k) => k + 1);
-    if (sfxEnabled) playWarmChime(0.3);
+    const cheers = copy.fireworksCheers;
+    setCheer(cheers[burstKey % cheers.length]);
+    setTimeout(() => setCheer(null), 2600);
+    if (sfxEnabled) playWarmChime(0.32);
   };
+
+  const handleSkyClick = (e: React.MouseEvent<HTMLElement>) => {
+    if (!appearance.enable_fireworks || appearance.calm_animations) return;
+    const target = e.target as HTMLElement;
+    if (target.closest("button, a")) return;
+    const rect = footerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setLaunchCoords((prev) => ({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+      seq: (prev?.seq ?? 0) + 1,
+    }));
+  };
+
+  const handleDownloadMemory = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (downloadState === "working") return;
+    setDownloadState("working");
+    try {
+      const result = await downloadGroupMemory({
+        groupPhoto,
+        members,
+        settings,
+      });
+      if (result === "downloaded") {
+        setDownloadState("done");
+      } else if (result === "opened") {
+        setDownloadState("error");
+      } else {
+        setDownloadState("empty");
+      }
+    } catch {
+      setDownloadState("error");
+    }
+    setTimeout(() => setDownloadState("idle"), 3500);
+  };
+
+  const hasGroupMedia = Boolean(
+    groupPhoto.complete_photo_url || members.some((m) => Boolean(m.portrait_url)),
+  );
 
   return (
     <footer
+      ref={footerRef}
       id="new-year"
-      className="relative overflow-hidden bg-[#0e0c0b] px-5 pb-16 pt-20 text-center sm:px-8 sm:pt-28"
+      onClick={handleSkyClick}
+      className={`relative overflow-hidden bg-[#0e0c0b] px-5 pb-16 pt-20 text-center sm:px-8 sm:pt-28 ${
+        appearance.enable_fireworks && !appearance.calm_animations
+          ? "cursor-crosshair"
+          : ""
+      }`}
     >
       {appearance.new_year_background_url ? (
         <div
@@ -102,6 +180,8 @@ export function NewYearSection({
         calm={appearance.calm_animations}
         burstKey={burstKey}
         active={Boolean(time?.isPast)}
+        sfxEnabled={sfxEnabled}
+        launchCoords={launchCoords}
       />
 
       <div className="relative z-10 mx-auto max-w-4xl">
@@ -198,38 +278,93 @@ export function NewYearSection({
           )}
         </p>
 
+        {/* Fireworks Celebration Button + Interactive Cheer */}
         {appearance.enable_fireworks && !appearance.calm_animations && (
-          <div className="mt-9">
+          <div className="mt-9 flex flex-col items-center gap-3">
+            {cheer && (
+              <p className="animate-fade-in-up font-editorial text-2xl italic text-[#f5d694] drop-shadow-[0_0_18px_rgba(245,214,148,0.5)]">
+                {cheer}
+              </p>
+            )}
             <button
               type="button"
               onClick={triggerCelebration}
-              className="inline-flex min-h-[46px] items-center gap-2.5 rounded-full border border-[var(--palette-gold)]/55 bg-[var(--palette-burgundy)]/70 px-7 py-3 text-xs font-medium uppercase tracking-[0.2em] text-[var(--palette-cream)] transition hover:border-[var(--palette-gold)] hover:bg-[var(--palette-burgundy)] active:scale-95"
+              className="inline-flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-full border border-[var(--palette-gold)]/75 bg-[var(--palette-burgundy)] px-8 py-3 text-xs font-semibold uppercase tracking-[0.22em] text-[var(--palette-cream)] shadow-[0_12px_34px_rgba(0,0,0,0.55),0_0_24px_rgba(197,164,109,0.2)] transition hover:scale-105 hover:brightness-110 active:scale-95"
             >
               <Sparkles className="h-4 w-4 text-[var(--palette-gold)]" />
               <span>{copy.fireworksBtn}</span>
             </button>
+            <span className="text-[11px] tracking-wide text-[var(--palette-cream)]/45">
+              {copy.fireworksHint}
+            </span>
           </div>
         )}
 
-        {/* Quiet Footer Bar */}
-        <div className="mt-20 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--palette-gold)]/15 pt-8 text-xs text-[var(--palette-cream)]/48">
-          <p>{copy.footerTag}</p>
-          <div className="flex items-center gap-5">
-            <button
-              type="button"
-              onClick={onReplayIntro}
-              className="inline-flex items-center gap-1.5 transition hover:text-[var(--palette-gold)]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>{copy.replayIntro}</span>
-            </button>
-            <Link
-              href="/admin"
-              className="transition hover:text-[var(--palette-gold)]"
-            >
-              {copy.adminLink}
-            </Link>
+        {/* Download the Group Photo as a Memory Keepsake Card */}
+        <div className="mx-auto mt-14 max-w-lg rounded-sm border border-[var(--palette-gold)]/35 bg-[#171311]/88 p-6 shadow-2xl backdrop-blur-sm sm:p-8">
+          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--palette-gold)]/45 bg-[var(--palette-forest)]/45 text-[var(--palette-gold)]">
+            <Camera className="h-5 w-5" />
           </div>
+          <h4 className="font-editorial text-2xl text-[var(--palette-cream)]">
+            {copy.downloadCardTitle}
+          </h4>
+          <p className="mt-2 text-xs leading-relaxed text-[var(--palette-cream)]/68 sm:text-sm">
+            {copy.downloadCardBody}
+          </p>
+
+          <button
+            type="button"
+            onClick={handleDownloadMemory}
+            disabled={downloadState === "working"}
+            className="mt-5 inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2.5 rounded-full border border-[var(--palette-gold)]/65 bg-[var(--palette-forest)] px-7 py-2.5 text-xs font-medium uppercase tracking-[0.2em] text-[var(--palette-cream)] transition hover:brightness-110 active:scale-95 disabled:opacity-60"
+          >
+            {downloadState === "working" ? (
+              <Loader2 className="h-4 w-4 animate-spin text-[var(--palette-gold)]" />
+            ) : downloadState === "done" ? (
+              <Check className="h-4 w-4 text-[var(--palette-gold)]" />
+            ) : (
+              <Download className="h-4 w-4 text-[var(--palette-gold)]" />
+            )}
+            <span>
+              {downloadState === "working"
+                ? copy.downloading
+                : downloadState === "done"
+                  ? copy.downloaded
+                  : copy.downloadBtn}
+            </span>
+          </button>
+
+          {downloadState === "empty" && (
+            <p className="mt-3 text-[11px] text-[var(--palette-gold)]/75">
+              {copy.downloadEmpty}
+            </p>
+          )}
+          {downloadState === "error" && (
+            <p className="mt-3 text-[11px] text-[var(--palette-gold)]/75">
+              {copy.downloadError}
+            </p>
+          )}
+          {!hasGroupMedia && downloadState === "idle" && (
+            <p className="mt-3 text-[11px] text-[var(--palette-cream)]/42">
+              {copy.downloadEmpty}
+            </p>
+          )}
+        </div>
+
+        {/* Quiet Footer Bar — NO public Admin link */}
+        <div className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--palette-gold)]/15 pt-8 text-xs text-[var(--palette-cream)]/48">
+          <p>{copy.footerTag}</p>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onReplayIntro();
+            }}
+            className="inline-flex cursor-pointer items-center gap-1.5 transition hover:text-[var(--palette-gold)]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>{copy.replayIntro}</span>
+          </button>
         </div>
       </div>
     </footer>

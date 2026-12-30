@@ -49,6 +49,27 @@ export const metadata: Metadata = {
   title: "The Usual Eight — Christmas & New Year 2027",
   description:
     "Eight people. Countless memories. One more year together. A private digital time capsule celebrating Christmas and welcoming 2027.",
+  openGraph: {
+    title: "The Usual Eight — Christmas & New Year 2027",
+    description:
+      "Eight people. Countless memories. One more year together. A private digital time capsule celebrating Christmas and welcoming 2027.",
+    type: "website",
+    images: [
+      {
+        url: "/og-preview.png",
+        width: 1041,
+        height: 586,
+        alt: "The Usual Eight — Christmas & New Year 2027",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "The Usual Eight — Christmas & New Year 2027",
+    description:
+      "Eight people. Countless memories. One more year together.",
+    images: ["/og-preview.png"],
+  },
 };
 
 export const viewport: Viewport = {

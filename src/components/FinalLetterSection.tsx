@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Feather, Lock, X } from "lucide-react";
-import { UI_COPY, pickText } from "@/lib/i18n";
+import { UI_COPY, isArabicScript, pickOriginal, pickText } from "@/lib/i18n";
 import { playPaperRustle, playWarmChime } from "@/lib/sound";
 import type { FinalLetter, Locale } from "@/lib/types";
 import { ArchivalCorners, VintageDivider, WaxSeal } from "./Decorations";
@@ -24,11 +24,7 @@ export function FinalLetterSection({
 }: FinalLetterSectionProps) {
   const copy = UI_COPY[locale].final;
   const [opened, setOpened] = useState(false);
-  const [letterLang, setLetterLang] = useState<Locale>(locale);
-
-  useEffect(() => {
-    setLetterLang(locale);
-  }, [locale]);
+  const [showAltVersion, setShowAltVersion] = useState(false);
 
   useEffect(() => {
     if (!opened) return;
@@ -45,7 +41,7 @@ export function FinalLetterSection({
   const handleOpen = () => {
     if (!letter.is_published) return;
     if (sfxEnabled) playWarmChime(0.32);
-    setLetterLang(locale);
+    setShowAltVersion(false);
     setOpened(true);
     onOpenChange?.(true);
   };
@@ -56,15 +52,25 @@ export function FinalLetterSection({
     onOpenChange?.(false);
   };
 
+  // Always preserve original writing — never switch based on site EN/AR button
   const hasBothLangs = Boolean(letter.body_en.trim() && letter.body_ar.trim());
   const activeBody =
-    letterLang === "ar"
-      ? letter.body_ar.trim() || letter.body_en.trim()
-      : letter.body_en.trim() || letter.body_ar.trim();
-  const activeIsArabic =
-    letterLang === "ar"
-      ? Boolean(letter.body_ar.trim())
-      : !letter.body_en.trim() && Boolean(letter.body_ar.trim());
+    showAltVersion && hasBothLangs
+      ? letter.body_ar.trim()
+      : pickOriginal(letter.body_en, letter.body_ar);
+  const activeTitle =
+    showAltVersion && hasBothLangs
+      ? pickOriginal(letter.title_ar, letter.title_en)
+      : pickOriginal(letter.title_en, letter.title_ar);
+  const activeClosing =
+    showAltVersion && hasBothLangs
+      ? pickOriginal(letter.closing_phrase_ar, letter.closing_phrase_en)
+      : pickOriginal(letter.closing_phrase_en, letter.closing_phrase_ar);
+  const activeSignature =
+    showAltVersion && hasBothLangs
+      ? pickOriginal(letter.signature_ar, letter.signature_en)
+      : pickOriginal(letter.signature_en, letter.signature_ar);
+  const activeIsArabic = isArabicScript(activeBody);
 
   const paragraphs = activeBody
     .split(/\n{2,}/)
@@ -144,7 +150,7 @@ export function FinalLetterSection({
 
             <div className="relative z-10 flex flex-col items-center">
               <div className="mb-6 transition duration-500 group-hover:scale-105">
-                <WaxSeal label="VIII" gold size="lg" />
+                <WaxSeal label={locale === "ar" ? "٠٨" : "08"} gold size="lg" />
               </div>
 
               <p className="text-[10px] uppercase tracking-[0.3em] text-[var(--palette-gold)]/85">
@@ -154,7 +160,7 @@ export function FinalLetterSection({
               {letter.is_published ? (
                 <>
                   <h3 className="font-editorial mt-2 text-2xl text-[var(--palette-cream)] sm:text-3xl">
-                    {pickText(locale, letter.title_en, letter.title_ar) ||
+                    {pickOriginal(letter.title_en, letter.title_ar) ||
                       pickText(
                         locale,
                         letter.section_title_en,
@@ -205,7 +211,7 @@ export function FinalLetterSection({
 
             <div className="mb-8 flex items-center justify-between gap-3 border-b border-[var(--palette-gold)]/20 pb-5">
               <div className="flex items-center gap-3">
-                <WaxSeal label="VIII" gold size="sm" />
+                <WaxSeal label={locale === "ar" ? "٠٨" : "08"} gold size="sm" />
                 <span className="text-[10px] uppercase tracking-[0.28em] text-[var(--palette-gold)]">
                   {copy.writtenSeparately}
                 </span>
@@ -215,14 +221,10 @@ export function FinalLetterSection({
                 {hasBothLangs && (
                   <button
                     type="button"
-                    onClick={() =>
-                      setLetterLang((l) => (l === "en" ? "ar" : "en"))
-                    }
+                    onClick={() => setShowAltVersion((v) => !v)}
                     className="rounded-full border border-[var(--palette-gold)]/40 px-3 py-1 text-[11px] text-[var(--palette-gold)] transition hover:bg-[var(--palette-gold)] hover:text-[#1b1514]"
                   >
-                    {letterLang === "en"
-                      ? copy.readAltLang
-                      : copy.readPrimaryLang}
+                    {showAltVersion ? copy.readPrimaryLang : copy.readAltLang}
                   </button>
                 )}
                 <button
@@ -246,17 +248,16 @@ export function FinalLetterSection({
               </div>
             )}
 
-            {(letter.title_en || letter.title_ar) && (
+            {activeTitle && (
               <h3
+                dir={isArabicScript(activeTitle) ? "rtl" : "ltr"}
                 className={`mb-7 text-3xl font-medium text-[var(--palette-gold)] sm:text-4xl ${
-                  activeIsArabic
+                  isArabicScript(activeTitle)
                     ? "lang-ar-serif text-right"
                     : "lang-en-serif text-center"
                 }`}
               >
-                {letterLang === "ar"
-                  ? letter.title_ar || letter.title_en
-                  : letter.title_en || letter.title_ar}
+                {activeTitle}
               </h3>
             )}
 
@@ -273,33 +274,34 @@ export function FinalLetterSection({
               ))}
             </div>
 
-            {(letter.closing_phrase_en || letter.closing_phrase_ar) && (
+            {activeClosing && (
               <p
+                dir={isArabicScript(activeClosing) ? "rtl" : "ltr"}
                 className={`mt-10 italic text-[var(--palette-gold)]/90 text-xl sm:text-2xl ${
-                  activeIsArabic ? "lang-ar-serif text-right" : "lang-en-serif text-center"
+                  isArabicScript(activeClosing)
+                    ? "lang-ar-serif text-right"
+                    : "lang-en-serif text-center"
                 }`}
               >
-                {letterLang === "ar"
-                  ? letter.closing_phrase_ar || letter.closing_phrase_en
-                  : letter.closing_phrase_en || letter.closing_phrase_ar}
+                {activeClosing}
               </p>
             )}
 
-            {(letter.signature_en || letter.signature_ar) && (
+            {activeSignature && (
               <div
                 className={`mt-6 border-t border-[var(--palette-gold)]/20 pt-6 ${
                   activeIsArabic ? "text-left" : "text-right"
                 }`}
               >
                 <p
+                  dir={isArabicScript(activeSignature) ? "rtl" : "ltr"}
                   className={`text-3xl text-[var(--palette-gold)] ${
-                    activeIsArabic ? "lang-ar-serif" : "font-handwriting"
+                    isArabicScript(activeSignature)
+                      ? "lang-ar-serif"
+                      : "font-handwriting"
                   }`}
                 >
-                  —{" "}
-                  {letterLang === "ar"
-                    ? letter.signature_ar || letter.signature_en
-                    : letter.signature_en || letter.signature_ar}
+                  — {activeSignature}
                 </p>
               </div>
             )}

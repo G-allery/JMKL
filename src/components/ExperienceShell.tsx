@@ -140,7 +140,7 @@ export function ExperienceShell({ bundle }: ExperienceShellProps) {
   };
 
   const copy = UI_COPY[locale];
-  const publishedMessages = messages.filter((m) => m.is_published);
+  const publishedMessages = messages.slice(0, 7).filter((m) => m.is_published);
   const allMessagesRead =
     publishedMessages.length > 0 &&
     publishedMessages.every((m) => readIds.includes(m.id));
@@ -190,6 +190,7 @@ export function ExperienceShell({ bundle }: ExperienceShellProps) {
           appearance={appearance}
           locale={locale}
           hasMusic={hasMusic}
+          sfxEnabled={music.sound_effects_enabled}
           onEnter={handleEnter}
           onToggleLocale={toggleLocale}
         />
@@ -306,6 +307,7 @@ export function ExperienceShell({ bundle }: ExperienceShellProps) {
 
         <MessagesSection
           settings={settings}
+          members={members}
           messages={messages}
           locale={locale}
           sfxEnabled={music.sound_effects_enabled}
@@ -324,6 +326,8 @@ export function ExperienceShell({ bundle }: ExperienceShellProps) {
 
       <NewYearSection
         settings={settings}
+        groupPhoto={groupPhoto}
+        members={members}
         appearance={appearance}
         locale={locale}
         sfxEnabled={music.sound_effects_enabled}

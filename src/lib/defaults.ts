@@ -48,12 +48,12 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     "Some moments deserve more than a place in our camera rolls.",
   memories_subtitle_ar:
     "بعض اللحظات تستحق أكثر من مجرد مكان في ألبوم الصور.",
-  messages_title_en: "EIGHT PEOPLE. EIGHT MESSAGES.",
-  messages_title_ar: "ثمانية أشخاص. ثماني رسائل.",
+  messages_title_en: "SEVEN PEOPLE. SEVEN MESSAGES.",
+  messages_title_ar: "سبعة أشخاص. سبع رسائل.",
   messages_subtitle_en:
-    "Different words, different perspectives, one shared story.",
+    "Seven perspectives here — and one final sealed letter waiting as the eighth.",
   messages_subtitle_ar:
-    "كلمات مختلفة، زوايا مختلفة، وقصة واحدة تجمعنا.",
+    "سبع رسائل هنا — ورسالة ثامنة مختومة تنتظرك بالأسفل.",
   new_year_title_en: "A NEW CHAPTER BEGINS.",
   new_year_title_ar: "فصلٌ جديد يبدأ الآن.",
   new_year_quote_en:
@@ -172,8 +172,9 @@ export const DEFAULT_ALBUMS: MemoryAlbum[] = [
   },
 ];
 
+// 7 group messages — the 8th message is the separate sealed Final Letter.
 export const DEFAULT_MESSAGES: GroupMessage[] = Array.from(
-  { length: 8 },
+  { length: 7 },
   (_, index) => {
     const slot = index + 1;
     return {

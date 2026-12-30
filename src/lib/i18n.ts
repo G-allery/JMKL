@@ -8,7 +8,7 @@ export const UI_COPY = {
       lineup: "The Eight",
       memories: "Memories",
       messages: "Messages",
-      final: "One Last Thing",
+      final: "Letter #08",
       newYear: "2027",
       menu: "Menu",
       close: "Close",
@@ -17,14 +17,19 @@ export const UI_COPY = {
     langLabel: "Switch language to Arabic",
     intro: {
       skip: "Skip intro",
-      edition: "Digital Time Capsule · Winter 2026 / 2027",
+      edition: "CASE FILE № 2026-2027 · CELL BLOCK VIII",
+      stampTop: "DETAINED",
+      stampBottom: "08 / 08 ACCOMPLICES · ZERO ALIBIS",
+      statusLine: "RELEASE SCHEDULED: MIDNIGHT 2027",
+      cellLabel: "DEPT. OF BAD DECISIONS & GOOD MEMORIES",
       soundNote: "Best experienced with sound",
+      unlocking: "Unlocking cell block...",
     },
     hero: {
       exploreLineup: "See the lineup",
       exploreMemories: "Open the memories",
       exploreMessages: "Read the messages",
-      exploreFinal: "The final letter",
+      exploreFinal: "Letter #08",
       frameEmptyTitle: "Group Photograph",
       frameEmptyBody:
         "Our centerpiece photograph will appear here once uploaded from the admin dashboard.",
@@ -51,6 +56,7 @@ export const UI_COPY = {
         individual: "Suspect Files — Individual Mugshots",
         custom_composite: "Reconstructed Lineup — Custom Backdrop",
       },
+      downloadBtn: "Download group photo",
     },
     memories: {
       badge: "SCRAPBOOK ARCHIVE",
@@ -66,37 +72,40 @@ export const UI_COPY = {
       swipeHint: "Swipe or use arrow keys",
     },
     messages: {
-      badge: "PERSONAL CORRESPONDENCE",
+      badge: "PERSONAL CORRESPONDENCE · 01–07",
       openLetter: "Open letter",
       opened: "Read",
       sealedPending: "Sealed · Coming soon",
       awaitingTitle: "Awaiting letter",
       awaitingNote:
-        "This envelope is reserved for one of the eight. Only the administrator can add and publish messages.",
+        "This envelope is reserved for one of the group. Only the administrator can add and publish messages.",
       letterOf: (n: number) => `Letter ${String(n).padStart(2, "0")} of 08`,
-      readAltLang: "Read in Arabic",
-      readPrimaryLang: "Read in English",
+      readAltLang: "View other version",
+      readPrimaryLang: "View original",
       closeLetter: "Fold & close",
       progress: (read: number, total: number) =>
         `${read} of ${total} letters opened`,
+      eighthTeaserTitle: "Letter #08",
+      eighthTeaserBody: "The final sealed letter waits below.",
+      eighthTeaserCta: "Scroll to #08",
       allReadHint:
-        "You have read all published letters. Something special waits just below.",
-      goToFinal: "Go to the final letter",
+        "You have opened all seven letters. Letter #08 waits just below.",
+      goToFinal: "Open Letter #08",
     },
     final: {
-      badge: "FINAL CHAPTER",
+      badge: "LETTER 08 OF 08 · FINAL CHAPTER",
       openEnvelope: "Break the seal",
-      pendingTitle: "One last envelope, still sealed.",
+      pendingTitle: "Letter #08, still sealed.",
       pendingBody:
-        "The closing letter will appear here once it is written and published from the admin dashboard.",
+        "The eighth and final letter will appear here once it is written and published from the admin dashboard.",
       hintBeforeMessages:
-        "Take your time with the eight messages above — whenever you are ready, break the seal.",
+        "Take your time with the seven messages above — whenever you are ready, break the seal on the eighth.",
       hintAfterMessages:
-        "Every perspective has been read. Now, one last letter.",
-      closeLetter: "Close the final letter",
-      writtenSeparately: "THE CLOSING NOTE",
-      readAltLang: "Read in Arabic",
-      readPrimaryLang: "Read in English",
+        "All seven perspectives have been read. Now, the eighth and final letter.",
+      closeLetter: "Close Letter #08",
+      writtenSeparately: "LETTER № 08 · SEALED",
+      readAltLang: "View other version",
+      readPrimaryLang: "View original",
     },
     newYear: {
       badge: "MIDNIGHT CHAPTER",
@@ -107,10 +116,25 @@ export const UI_COPY = {
       minutes: "Minutes",
       seconds: "Seconds",
       fireworksBtn: "Light the sky",
+      fireworksHint: "Tap anywhere on the night sky to launch more bursts",
+      fireworksCheers: [
+        "To the eight of us! ✨",
+        "Another year of zero alibis!",
+        "Cheers to 2027!",
+        "Make a wish, suspects.",
+        "One more round of memories!",
+      ],
+      downloadCardTitle: "Keep This Memory Forever",
+      downloadCardBody:
+        "Save our group photograph straight to your device as a keepsake from Christmas & New Year 2027.",
+      downloadBtn: "Download group photo",
+      downloading: "Preparing memory...",
+      downloaded: "Saved to your device!",
+      downloadEmpty: "Upload a group photo or portraits first to enable download.",
+      downloadError: "Could not download the image — opening in a new tab.",
       transitionLabel: "2026 → 2027",
       footerTag: "Made solely for the eight of us.",
       replayIntro: "Replay intro",
-      adminLink: "Admin",
       foreverNote: "Still open as our time capsule.",
     },
     music: {
@@ -130,7 +154,7 @@ export const UI_COPY = {
       lineup: "الثمانية",
       memories: "الذكريات",
       messages: "الرسائل",
-      final: "شيءٌ أخير",
+      final: "الرسالة ٨",
       newYear: "٢٠٢٧",
       menu: "القائمة",
       close: "إغلاق",
@@ -139,14 +163,19 @@ export const UI_COPY = {
     langLabel: "التبديل إلى اللغة الإنجليزية",
     intro: {
       skip: "تخطي المقدمة",
-      edition: "كبسولة زمنية رقمية · شتاء ٢٠٢٦ / ٢٠٢٧",
+      edition: "ملف القضية رقم ٢٠٢٦-٢٠٢٧ · عنبر ٨",
+      stampTop: "محتجزون",
+      stampBottom: "٨ من ٨ شركاء · بلا أعذار",
+      statusLine: "موعد الإفراج: منتصف ليل ٢٠٢٧",
+      cellLabel: "قسم القرارات السيئة والذكريات الجميلة",
       soundNote: "يفضّل تصفحها مع الصوت",
+      unlocking: "جارٍ فتح أبواب العنبر...",
     },
     hero: {
       exploreLineup: "شاهد صورة الثمانية",
       exploreMemories: "افتح الذكريات",
       exploreMessages: "اقرأ الرسائل",
-      exploreFinal: "الرسالة الأخيرة",
+      exploreFinal: "الرسالة ٨",
       frameEmptyTitle: "الصورة الجماعية",
       frameEmptyBody:
         "ستظهر صورتنا الرئيسية هنا فور رفعها من لوحة التحكم.",
@@ -173,6 +202,7 @@ export const UI_COPY = {
         individual: "ملفات المشتبه بهم — صور فردية",
         custom_composite: "طابور العرض — خلفية مخصصة",
       },
+      downloadBtn: "تحميل الصورة الجماعية",
     },
     memories: {
       badge: "أرشيف الألبوم",
@@ -189,36 +219,39 @@ export const UI_COPY = {
       swipeHint: "اسحب أو استخدم الأسهم للتنقل",
     },
     messages: {
-      badge: "مراسلات شخصية",
+      badge: "مراسلات شخصية · ٠١–٠٧",
       openLetter: "افتح الرسالة",
       opened: "تمت قراءتها",
       sealedPending: "مختومة · قريباً",
       awaitingTitle: "بانتظار الرسالة",
       awaitingNote:
-        "هذا الظرف مخصص لأحد الثمانية. المسؤول وحده يستطيع إضافة الرسائل ونشرها.",
+        "هذا الظرف مخصص لأحد الأصدقاء. المسؤول وحده يستطيع إضافة الرسائل ونشرها.",
       letterOf: (n: number) =>
         `الرسالة ${toArabicDigits(String(n).padStart(2, "0"))} من ٠٨`,
-      readAltLang: "اقرأ بالإنجليزية",
-      readPrimaryLang: "اقرأ بالعربية",
+      readAltLang: "عرض النسخة الأخرى",
+      readPrimaryLang: "عرض الأصل",
       closeLetter: "طيّ وإغلاق",
       progress: (read: number, total: number) =>
         `قرأت ${toArabicDigits(String(read))} من أصل ${toArabicDigits(String(total))} رسائل`,
-      allReadHint: "لقد قرأت جميع الرسائل المنشورة. هناك شيء أخير ينتظرك بالأسفل.",
-      goToFinal: "انتقل إلى الرسالة الأخيرة",
+      eighthTeaserTitle: "الرسالة الثامنة",
+      eighthTeaserBody: "الرسالة الأخيرة المختومة تنتظرك بالأسفل.",
+      eighthTeaserCta: "انتقل إلى #٠٨",
+      allReadHint: "لقد قرأت جميع الرسائل السبع. الرسالة الثامنة تنتظرك بالأسفل.",
+      goToFinal: "افتح الرسالة الثامنة",
     },
     final: {
-      badge: "الفصل الأخير",
+      badge: "الرسالة ٠٨ من ٠٨ · الفصل الأخير",
       openEnvelope: "فضّ الختم",
-      pendingTitle: "ظرف أخير، ما زال مختوماً.",
+      pendingTitle: "الرسالة الثامنة، ما زالت مختومة.",
       pendingBody:
-        "ستظهر الرسالة الختامية هنا بمجرد كتابتها ونشرها من لوحة التحكم.",
+        "ستظهر الرسالة الثامنة والأخيرة هنا بمجرد كتابتها ونشرها من لوحة التحكم.",
       hintBeforeMessages:
-        "خذ وقتك مع الرسائل الثماني أعلاه — ومتى كنت مستعداً، فضّ الختم.",
-      hintAfterMessages: "بعد كل الكلمات والوجوه... بقيت رسالة واحدة أخيرة.",
-      closeLetter: "إغلاق الرسالة الأخيرة",
-      writtenSeparately: "كلمة الختام",
-      readAltLang: "اقرأ بالإنجليزية",
-      readPrimaryLang: "اقرأ بالعربية",
+        "خذ وقتك مع الرسائل السبع أعلاه — ومتى كنت مستعداً، فضّ ختم الثامنة.",
+      hintAfterMessages: "بعد كل الكلمات والوجوه... بقيت الرسالة الثامنة والأخيرة.",
+      closeLetter: "إغلاق الرسالة الثامنة",
+      writtenSeparately: "الرسالة رقم ٠٨ · مختومة",
+      readAltLang: "عرض النسخة الأخرى",
+      readPrimaryLang: "عرض الأصل",
     },
     newYear: {
       badge: "لحظة منتصف الليل",
@@ -229,10 +262,25 @@ export const UI_COPY = {
       minutes: "دقائق",
       seconds: "ثوانٍ",
       fireworksBtn: "أضئ السماء",
+      fireworksHint: "اضغط في أي مكان بالسماء لإطلاق المزيد",
+      fireworksCheers: [
+        "لنا نحن الثمانية! ✨",
+        "سنة جديدة بلا أعذار!",
+        "عام ٢٠٢٧ سعيد!",
+        "تمنّ أمنية أيها المشتبه به.",
+        "جولة أخرى من الذكريات!",
+      ],
+      downloadCardTitle: "احتفظ بهذه الذكرى للأبد",
+      downloadCardBody:
+        "احفظ صورتنا الجماعية على جهازك كتذكار من عيد الميلاد ورأس السنة ٢٠٢٧.",
+      downloadBtn: "تحميل الصورة الجماعية",
+      downloading: "جارٍ تجهيز الذكرى...",
+      downloaded: "تم الحفظ على جهازك!",
+      downloadEmpty: "ارفع الصورة الجماعية أو الصور الفردية أولاً لتفعيل التحميل.",
+      downloadError: "تعذر التحميل المباشر — سيتم فتح الصورة في نافذة جديدة.",
       transitionLabel: "٢٠٢٦ ← ٢٠٢٧",
       footerTag: "صُنع فقط من أجلنا نحن الثمانية.",
       replayIntro: "إعادة المقدمة",
-      adminLink: "لوحة التحكم",
       foreverNote: "ستظل هذه الصفحة مفتوحة دائماً ككبسولة زمنية لنا.",
     },
     music: {
@@ -252,6 +300,10 @@ export function toArabicDigits(input: string | number): string {
   return String(input).replace(/\d/g, (d) => digits[Number(d)]);
 }
 
+/**
+ * Use for website UI strings that should translate with the site switcher.
+ * Do NOT use for friends' names or personal messages (keep those in original text).
+ */
 export function pickText(
   locale: Locale,
   enValue: string | null | undefined,
@@ -261,6 +313,22 @@ export function pickText(
   const ar = (arValue ?? "").trim();
   if (locale === "ar") return ar || en;
   return en || ar;
+}
+
+/**
+ * Preserves the original value regardless of active UI language.
+ * Falls back to the other field only if the primary one is blank.
+ */
+export function pickOriginal(
+  primary: string | null | undefined,
+  fallback: string | null | undefined,
+): string {
+  return (primary ?? "").trim() || (fallback ?? "").trim();
+}
+
+export function isArabicScript(text: string | null | undefined): boolean {
+  if (!text) return false;
+  return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(text);
 }
 
 export function formatDateLocalized(

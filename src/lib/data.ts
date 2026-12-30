@@ -39,16 +39,20 @@ function mergeMessages(
 ): GroupMessage[] {
   if (!rows) return DEFAULT_MESSAGES;
   if (includeUnpublished) {
-    const bySlot = new Map(rows.map((r) => [r.slot_number, r]));
-    return Array.from({ length: 8 }, (_, idx) => {
+    const bySlot = new Map(
+      rows.filter((r) => r.slot_number >= 1 && r.slot_number <= 7).map((r) => [r.slot_number, r]),
+    );
+    return Array.from({ length: 7 }, (_, idx) => {
       const slot = idx + 1;
       return bySlot.get(slot) ?? DEFAULT_MESSAGES[idx];
     }).sort((a, b) => a.sort_order - b.sort_order);
   }
   const bySlot = new Map(
-    rows.filter((r) => r.is_published).map((r) => [r.slot_number, r]),
+    rows
+      .filter((r) => r.is_published && r.slot_number >= 1 && r.slot_number <= 7)
+      .map((r) => [r.slot_number, r]),
   );
-  return Array.from({ length: 8 }, (_, idx) => {
+  return Array.from({ length: 7 }, (_, idx) => {
     const slot = idx + 1;
     const found = bySlot.get(slot);
     if (found) return found;
