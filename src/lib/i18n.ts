@@ -39,7 +39,7 @@ export const UI_COPY = {
     lineup: {
       badge: "OFFICIAL RECORD",
       suspectPrefix: "SUSPECT",
-      chargesLabel: "CHARGE(S)",
+      chargesLabel: "CHARGE",
       heightLabel: "HT",
       noPortrait: "Awaiting Portrait",
       noGroupPhoto: "No group photograph uploaded yet",
@@ -204,7 +204,7 @@ export const UI_COPY = {
     lineup: {
       badge: "سجل رسمي",
       suspectPrefix: "مشتبه به",
-      chargesLabel: "التهم",
+      chargesLabel: "التهمة",
       heightLabel: "الطول",
       noPortrait: "بانتظار الصورة",
       noGroupPhoto: "لم تُرفع الصورة الجماعية بعد",
