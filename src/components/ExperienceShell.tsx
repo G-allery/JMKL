@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { buildPaletteStyle } from "@/lib/palette";
 import { UI_COPY, pickText } from "@/lib/i18n";
@@ -41,12 +41,15 @@ export function ExperienceShell({ bundle }: ExperienceShellProps) {
   const [hydrated, setHydrated] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [playSignal, setPlaySignal] = useState(0);
   const [readIds, setReadIds] = useState<string[]>([]);
   const [activeTrackUrl, setActiveTrackUrl] = useState<string | null>(
-    music.intro_track_url || music.main_track_url,
+    music.main_track_url || music.intro_track_url,
   );
   const [finalOpen, setFinalOpen] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const fadeTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const mainTrackUrl = music.main_track_url || music.intro_track_url || null;
 
   // Restore visit preferences
   useEffect(() => {
@@ -98,20 +101,52 @@ export function ExperienceShell({ bundle }: ExperienceShellProps) {
     }
   }, [entered, finalOpen, music.finale_track_url, music.main_track_url, music.intro_track_url]);
 
+  // Clean up any volume ramp timer on unmount
+  useEffect(() => {
+    return () => {
+      if (fadeTimerRef.current) clearInterval(fadeTimerRef.current);
+    };
+  }, []);
+
+  // Synchronously starts the main looping track inside the Enter click handler
+  const handleUnlockAudio = () => {
+    if (!music.enabled) return;
+    const audio = audioRef.current;
+    if (!audio || !mainTrackUrl) return;
+    const targetVol = Math.min(1, Math.max(0.05, Number(music.default_volume ?? 0.45)));
+    audio.loop = true;
+    audio.volume = 0;
+    const promise = audio.play();
+    if (promise && typeof promise.then === "function") {
+      promise
+        .then(() => {
+          if (fadeTimerRef.current) clearInterval(fadeTimerRef.current);
+          let step = 0;
+          const total = 18;
+          fadeTimerRef.current = setInterval(() => {
+            step += 1;
+            audio.volume = Math.min(targetVol, (step / total) * targetVol);
+            if (step >= total && fadeTimerRef.current) {
+              clearInterval(fadeTimerRef.current);
+              fadeTimerRef.current = null;
+            }
+          }, 55);
+        })
+        .catch(() => {});
+    }
+  };
+
   const toggleLocale = () => {
     setLocale((prev) => (prev === "en" ? "ar" : "en"));
   };
 
-  const handleEnter = (withSound: boolean) => {
+  const handleEnter = () => {
     setEntered(true);
-    setActiveTrackUrl(music.main_track_url || music.intro_track_url);
+    setActiveTrackUrl(mainTrackUrl);
     try {
       window.sessionStorage.setItem(INTRO_SESSION_KEY, "1");
     } catch {
       // Ignore
-    }
-    if (withSound) {
-      setPlaySignal((s) => s + 1);
     }
   };
 
@@ -192,6 +227,7 @@ export function ExperienceShell({ bundle }: ExperienceShellProps) {
           hasMusic={hasMusic}
           sfxEnabled={music.sound_effects_enabled}
           onEnter={handleEnter}
+          onUnlockAudio={handleUnlockAudio}
           onToggleLocale={toggleLocale}
         />
       )}
@@ -335,12 +371,11 @@ export function ExperienceShell({ bundle }: ExperienceShellProps) {
         onReplayIntro={handleReplayIntro}
       />
 
-      {/* Persistent Music Controls */}
+      {/* Hidden Looping Background Music (starts on "Enter our little world") */}
       <MusicPlayer
+        audioRef={audioRef}
         music={music}
-        locale={locale}
         activeTrackUrl={activeTrackUrl}
-        playSignal={playSignal}
       />
     </div>
   );

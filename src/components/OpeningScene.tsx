@@ -14,6 +14,7 @@ interface OpeningSceneProps {
   hasMusic: boolean;
   sfxEnabled: boolean;
   onEnter: (withSound: boolean) => void;
+  onUnlockAudio: () => void;
   onToggleLocale: () => void;
 }
 
@@ -26,6 +27,7 @@ export function OpeningScene({
   hasMusic,
   sfxEnabled,
   onEnter,
+  onUnlockAudio,
   onToggleLocale,
 }: OpeningSceneProps) {
   const [unlocking, setUnlocking] = useState(false);
@@ -36,8 +38,12 @@ export function OpeningScene({
   const handleProceed = (withSound: boolean) => {
     if (unlocking || exiting) return;
     setUnlocking(true);
-    if (withSound && sfxEnabled) {
-      playCellUnlock(0.32);
+    if (withSound) {
+      // Must run synchronously inside click handler for mobile/desktop autoplay
+      onUnlockAudio();
+      if (sfxEnabled) {
+        playCellUnlock(0.32);
+      }
     }
     // Brief lock-click beat, then iron bars slide apart dramatically
     setTimeout(() => setBarsOpen(true), 120);
