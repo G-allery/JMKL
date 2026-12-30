@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Menu, X } from "lucide-react";
+import { Menu, Volume2, VolumeX, X } from "lucide-react";
 import { buildPaletteStyle } from "@/lib/palette";
 import { UI_COPY, pickText } from "@/lib/i18n";
 import type { Locale, SiteBundle } from "@/lib/types";
@@ -46,6 +46,7 @@ export function ExperienceShell({ bundle }: ExperienceShellProps) {
     music.main_track_url || music.intro_track_url,
   );
   const [finalOpen, setFinalOpen] = useState(false);
+  const [muted, setMuted] = useState(false);
   const audioHandleRef = useRef<SeamlessAudioHandle | null>(null);
 
   const mainTrackUrl = music.main_track_url || music.intro_track_url || null;
@@ -104,6 +105,38 @@ export function ExperienceShell({ bundle }: ExperienceShellProps) {
   const handleUnlockAudio = () => {
     audioHandleRef.current?.unlockAndPlay(mainTrackUrl);
   };
+
+  const handleToggleMute = () => {
+    setMuted((prev) => {
+      const next = !prev;
+      audioHandleRef.current?.setMuted(next);
+      return next;
+    });
+  };
+
+  // If the visitor bypassed the intro (e.g. reload on same session), start music on first interaction
+  useEffect(() => {
+    if (!hydrated || !entered || !music.enabled || !mainTrackUrl) return;
+    if (audioHandleRef.current?.hasStarted()) return;
+
+    const tryStart = () => {
+      if (!audioHandleRef.current?.hasStarted()) {
+        audioHandleRef.current?.unlockAndPlay(mainTrackUrl);
+      }
+      window.removeEventListener("pointerdown", tryStart);
+      window.removeEventListener("touchstart", tryStart);
+      window.removeEventListener("keydown", tryStart);
+    };
+
+    window.addEventListener("pointerdown", tryStart, { passive: true });
+    window.addEventListener("touchstart", tryStart, { passive: true });
+    window.addEventListener("keydown", tryStart);
+    return () => {
+      window.removeEventListener("pointerdown", tryStart);
+      window.removeEventListener("touchstart", tryStart);
+      window.removeEventListener("keydown", tryStart);
+    };
+  }, [hydrated, entered, music.enabled, mainTrackUrl]);
 
   const toggleLocale = () => {
     setLocale((prev) => (prev === "en" ? "ar" : "en"));
@@ -281,6 +314,29 @@ export function ExperienceShell({ bundle }: ExperienceShellProps) {
                   {item.label}
                 </a>
               ))}
+
+              {hasMusic && (
+                <button
+                  type="button"
+                  onClick={handleToggleMute}
+                  className="mt-2 flex min-h-[44px] items-center gap-2.5 rounded-sm border-t border-[var(--palette-gold)]/20 px-3 pt-2 text-start text-sm tracking-wide text-[var(--palette-gold)] transition hover:bg-[var(--palette-burgundy)]/25"
+                >
+                  {muted ? (
+                    <VolumeX className="h-4 w-4 shrink-0" />
+                  ) : (
+                    <Volume2 className="h-4 w-4 shrink-0" />
+                  )}
+                  <span>
+                    {muted
+                      ? locale === "ar"
+                        ? "تشغيل الصوت"
+                        : "Unmute sound"
+                      : locale === "ar"
+                        ? "كتم الصوت"
+                        : "Mute sound"}
+                  </span>
+                </button>
+              )}
             </div>
           </nav>
         )}

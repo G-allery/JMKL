@@ -156,6 +156,10 @@ export function MemoryRoom({
     lightboxIdx !== null ? activePhotos[lightboxIdx] ?? null : null;
 
   const selectView = (nextView: string, shouldScrollTop = false) => {
+    // Leaving an open album via pills, top "All albums", or bottom button marks it CASE CLOSED
+    if (view !== "shelves" && view !== "all" && nextView !== view) {
+      markAlbumDone(view);
+    }
     scrollBeforeExpandRef.current = null;
     setView(nextView);
     setVisibleCount(INITIAL_BATCH);
@@ -452,7 +456,7 @@ export function MemoryRoom({
                   <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--palette-gold)]/20 pb-3">
                     <button
                       type="button"
-                      onClick={() => selectView("shelves")}
+                      onClick={() => selectView("shelves", true)}
                       className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.16em] text-[var(--palette-gold)] transition hover:underline"
                     >
                       <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />

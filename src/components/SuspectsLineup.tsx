@@ -333,29 +333,38 @@ export function SuspectsLineup({
                         {isLineup &&
                           groupPhoto.show_charges &&
                           m.show_charge && (
-                            <div className="mt-2 border-t border-[var(--palette-charcoal)]/15 pt-2">
+                            <div className="relative mt-2.5 border-t border-dashed border-[var(--palette-charcoal)]/20 pt-2">
                               {charges.length === 0 ? (
-                                <p className="text-[10px] italic text-[var(--palette-charcoal)]/55">
+                                <p className="font-mono text-[10px] italic text-[var(--palette-charcoal)]/50">
                                   {copy.emptyCharge}
                                 </p>
                               ) : (
-                                <ul className="space-y-1">
-                                  {charges.slice(0, 2).map((c, idx) => (
-                                    <li
-                                      key={idx}
-                                      dir={isArabicScript(c) ? "rtl" : "ltr"}
-                                      className="flex items-start gap-1.5 rounded-[2px] border border-[var(--palette-burgundy)]/18 bg-[var(--palette-burgundy)]/[0.06] px-1.5 py-1 text-[10px] leading-snug text-[var(--palette-charcoal)]/85 sm:text-[10.5px]"
-                                    >
-                                      <span className="mt-[2px] inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--palette-burgundy)]" />
-                                      <span className="line-clamp-2">{c}</span>
-                                    </li>
-                                  ))}
-                                  {charges.length > 2 && (
-                                    <li className="pt-0.5 text-center font-mono text-[9px] font-semibold uppercase tracking-widest text-[var(--palette-burgundy)]">
-                                      {copy.moreCharges(charges.length - 2)}
-                                    </li>
-                                  )}
-                                </ul>
+                                <div className="space-y-1.5">
+                                  {/* Creative vintage evidence ticket stub preview */}
+                                  <div
+                                    dir={isArabicScript(charges[0]) ? "rtl" : "ltr"}
+                                    className="relative -rotate-[0.6deg] rounded-[2px] border border-[var(--palette-burgundy)]/30 bg-[#e8dcc4] px-2 py-1.5 shadow-[0_2px_6px_rgba(0,0,0,0.08)]"
+                                  >
+                                    <span
+                                      className="absolute -top-1 left-3 h-1.5 w-1.5 rounded-full bg-[var(--palette-burgundy)] shadow-inner"
+                                      aria-hidden="true"
+                                    />
+                                    <p className="line-clamp-2 text-[10px] font-medium leading-snug text-[#2d1814] sm:text-[10.5px]">
+                                      “{charges[0]}”
+                                    </p>
+                                  </div>
+
+                                  <div className="flex items-center justify-between gap-1 pt-0.5">
+                                    <span className="-rotate-2 rounded-[2px] border border-[#9b2c3d]/70 bg-[#641E2B]/12 px-1.5 py-[1px] font-mono text-[8.5px] font-bold uppercase tracking-[0.16em] text-[#7a1d2d]">
+                                      {copy.guiltyStamp}
+                                    </span>
+                                    <span className="font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--palette-burgundy)]/85">
+                                      {charges.length === 1
+                                        ? `1 ${copy.countPrefix}`
+                                        : copy.moreCharges(charges.length - 1)}
+                                    </span>
+                                  </div>
+                                </div>
                               )}
                             </div>
                           )}
@@ -427,40 +436,86 @@ export function SuspectsLineup({
               </h3>
 
               {isLineup && groupPhoto.show_charges && selected.show_charge && (
-                <div className="mt-5 rounded-sm border border-[var(--palette-burgundy)]/30 bg-[#fbf6ec] p-4 shadow-inner">
-                  <div className="mb-3 flex items-center justify-between border-b border-dashed border-[var(--palette-burgundy)]/30 pb-2">
-                    <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--palette-burgundy)]">
-                      {copy.chargeSheetTitle}
-                    </p>
-                    <span className="rounded-sm bg-[var(--palette-burgundy)] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-widest text-[var(--palette-cream)]">
-                      {formatNum(getCharges(selected).length)}{" "}
-                      {copy.chargesLabel}
+                <div className="relative mt-5 overflow-hidden rounded-sm border border-[#3d2b24]/30 bg-[#f6eedf] shadow-[inset_0_2px_12px_rgba(0,0,0,0.08)]">
+                  {/* Punched binder holes along left edge */}
+                  <div
+                    className="pointer-events-none absolute inset-y-0 start-1.5 hidden flex-col justify-evenly sm:flex"
+                    aria-hidden="true"
+                  >
+                    {[0, 1, 2].map((hole) => (
+                      <span
+                        key={hole}
+                        className="h-2.5 w-2.5 rounded-full border border-[#3d2b24]/25 bg-[#191613]/85 shadow-inner"
+                      />
+                    ))}
+                  </div>
+
+                  {/* Ticket Header Bar */}
+                  <div className="relative flex items-center justify-between gap-2 border-b-2 border-dashed border-[#641E2B]/35 bg-[#e7d9be] px-4 py-2.5 sm:ps-7">
+                    <div>
+                      <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#641E2B]">
+                        {copy.chargeSheetTitle}
+                      </p>
+                      <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-[#3d2b24]/60">
+                        {formatNum(getCharges(selected).length)}{" "}
+                        {copy.chargesLabel}
+                      </p>
+                    </div>
+
+                    {/* Slammed rubber GUILTY stamp */}
+                    <span className="-rotate-6 rounded-[2px] border-2 border-[#a82c3e] bg-[#641E2B]/10 px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#8f1f31] shadow-sm">
+                      {copy.guiltyStamp}
                     </span>
                   </div>
 
-                  {getCharges(selected).length === 0 ? (
-                    <p className="text-sm italic text-[var(--palette-charcoal)]/60">
-                      {copy.emptyCharge}
-                    </p>
-                  ) : (
-                    <ol className="space-y-2.5">
-                      {getCharges(selected).map((c, idx) => (
-                        <li
-                          key={idx}
-                          dir={isArabicScript(c) ? "rtl" : "ltr"}
-                          className="flex items-start gap-2.5 rounded-sm border-s-2 border-[var(--palette-burgundy)] bg-[var(--palette-burgundy)]/[0.06] px-3 py-2"
-                        >
-                          <span className="mt-0.5 shrink-0 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--palette-burgundy)]">
-                            {copy.countPrefix}{" "}
-                            {formatNum(String(idx + 1).padStart(2, "0"))}
-                          </span>
-                          <span className="text-sm leading-relaxed text-[var(--palette-charcoal)]/90">
-                            {c}
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
-                  )}
+                  <div className="p-4 sm:ps-7">
+                    {getCharges(selected).length === 0 ? (
+                      <p className="py-2 text-center font-mono text-xs italic text-[#3d2b24]/60">
+                        {copy.emptyCharge}
+                      </p>
+                    ) : (
+                      <ol className="space-y-3">
+                        {getCharges(selected).map((c, idx) => {
+                          const isAr = isArabicScript(c);
+                          const verdict =
+                            copy.verdicts[idx % copy.verdicts.length];
+                          const tilt =
+                            idx % 2 === 0 ? "-rotate-[0.4deg]" : "rotate-[0.4deg]";
+
+                          return (
+                            <li
+                              key={idx}
+                              dir={isAr ? "rtl" : "ltr"}
+                              className={`relative rounded-[2px] border border-[#3d2b24]/20 bg-[#fffaf0] p-3 shadow-[0_3px_10px_rgba(0,0,0,0.06)] ${tilt}`}
+                            >
+                              <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-dotted border-[#641E2B]/25 pb-1">
+                                <span className="inline-flex items-center gap-1 font-mono text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#641E2B]">
+                                  § {formatNum(String(idx + 1).padStart(2, "0"))}
+                                </span>
+                                <span className="rounded-[2px] bg-[#641E2B] px-1.5 py-[1px] font-mono text-[8.5px] font-bold uppercase tracking-[0.16em] text-[#F3EBDD]">
+                                  {verdict}
+                                </span>
+                              </div>
+                              <p
+                                className={`text-[13.5px] font-medium leading-relaxed text-[#221714] ${
+                                  isAr ? "lang-ar-text" : "font-editorial text-[15px]"
+                                }`}
+                              >
+                                {c}
+                              </p>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    )}
+
+                    {/* Bottom detective verdict strip */}
+                    <div className="mt-4 flex items-center justify-center border-t border-dashed border-[#641E2B]/30 pt-2.5">
+                      <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.22em] text-[#641E2B]/80">
+                        {copy.bailDenied}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               )}
               <div className="mt-5 flex justify-center">

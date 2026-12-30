@@ -6,6 +6,8 @@ import type { MusicSettings } from "@/lib/types";
 export interface SeamlessAudioHandle {
   unlockAndPlay: (trackUrl?: string | null) => void;
   switchTrack: (trackUrl: string | null) => void;
+  setMuted: (muted: boolean) => void;
+  hasStarted: () => boolean;
 }
 
 interface MusicPlayerProps {
@@ -106,6 +108,8 @@ export function MusicPlayer({
   const deckBRef = useRef<HTMLAudioElement | null>(null);
 
   const ctxRef = useRef<AudioContext | null>(null);
+  const masterGainRef = useRef<GainNode | null>(null);
+  const mutedRef = useRef(false);
   const bufferCacheRef = useRef<Map<string, AudioBuffer>>(new Map());
   const activeUrlRef = useRef<string | null>(null);
   const startedRef = useRef(false);
@@ -186,6 +190,10 @@ export function MusicPlayer({
           .webkitAudioContext;
       if (!Ctx) return null;
       ctxRef.current = new Ctx();
+      const master = ctxRef.current.createGain();
+      master.gain.value = mutedRef.current ? 0 : 1;
+      master.connect(ctxRef.current.destination);
+      masterGainRef.current = master;
     }
     if (ctxRef.current.state === "suspended") {
       ctxRef.current.resume().catch(() => {});
@@ -216,7 +224,7 @@ export function MusicPlayer({
 
     const gain = ctx.createGain();
     source.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(masterGainRef.current ?? ctx.destination);
 
     const now = ctx.currentTime;
     const effectiveFadeIn = Math.min(fadeInSec, playableLen * 0.35);
@@ -267,6 +275,8 @@ export function MusicPlayer({
 
     a.src = url;
     b.src = url;
+    a.muted = mutedRef.current;
+    b.muted = mutedRef.current;
     a.loop = false;
     b.loop = false;
     a.volume = 0;
@@ -391,7 +401,7 @@ export function MusicPlayer({
       unlockAndPlay: (trackUrl?: string | null) => {
         if (!music.enabled) return;
         const url = trackUrl || defaultSrc;
-        if (!url) return;
+        if (!url || startedRef.current) return;
         startedRef.current = true;
         // Unlock AudioContext synchronously inside user click gesture!
         ensureContext();
@@ -402,6 +412,20 @@ export function MusicPlayer({
         if (trackUrl === activeUrlRef.current) return;
         playTrack(trackUrl, 2.4);
       },
+      setMuted: (muted: boolean) => {
+        mutedRef.current = muted;
+        const ctx = ctxRef.current;
+        const master = masterGainRef.current;
+        if (ctx && master) {
+          const now = ctx.currentTime;
+          master.gain.cancelScheduledValues(now);
+          master.gain.setValueAtTime(master.gain.value, now);
+          master.gain.linearRampToValueAtTime(muted ? 0 : 1, now + 0.18);
+        }
+        if (deckARef.current) deckARef.current.muted = muted;
+        if (deckBRef.current) deckBRef.current.muted = muted;
+      },
+      hasStarted: () => startedRef.current,
     };
   });
 
