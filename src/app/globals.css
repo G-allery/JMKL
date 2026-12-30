@@ -1,26 +1,234 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --palette-burgundy: #641E2B;
+  --palette-forest: #183D32;
+  --palette-cream: #F3EBDD;
+  --palette-gold: #C5A46D;
+  --palette-charcoal: #171717;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-burgundy: var(--palette-burgundy);
+  --color-forest: var(--palette-forest);
+  --color-cream: var(--palette-cream);
+  --color-gold: var(--palette-gold);
+  --color-charcoal: var(--palette-charcoal);
+  --font-display: var(--font-serif), Georgia, serif;
+  --font-body: var(--font-sans), system-ui, sans-serif;
+  --font-script: var(--font-hand), cursive;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+html {
+  scroll-behavior: smooth;
+  background-color: var(--palette-charcoal);
+}
+
+/* Language-aware typography */
+html[lang="en"] body {
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+}
+
+html[lang="en"] .font-editorial {
+  font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+}
+
+html[lang="en"] .font-handwriting {
+  font-family: var(--font-hand), var(--font-serif), cursive;
+}
+
+html[lang="ar"] body {
+  font-family: var(--font-arabic-sans), system-ui, sans-serif;
+}
+
+html[lang="ar"] .font-editorial {
+  font-family: var(--font-arabic-serif), Georgia, serif;
+  letter-spacing: 0 !important;
+}
+
+html[lang="ar"] .font-handwriting {
+  font-family: var(--font-arabic-serif), Georgia, serif;
+  font-style: italic;
+}
+
+/* Force specific script font inside bilingual letter modals */
+.lang-en-text {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  direction: ltr;
+  text-align: left;
+}
+
+.lang-en-serif {
+  font-family: var(--font-serif), Georgia, serif;
+  direction: ltr;
+}
+
+.lang-ar-text {
+  font-family: var(--font-arabic-sans), system-ui, sans-serif;
+  direction: rtl;
+  text-align: right;
+  line-height: 1.9;
+}
+
+.lang-ar-serif {
+  font-family: var(--font-arabic-serif), Georgia, serif;
+  direction: rtl;
+  letter-spacing: 0 !important;
+}
+
+/* Subtle vintage paper surface */
+.paper-texture {
+  background-color: var(--palette-cream);
+  background-image:
+    radial-gradient(ellipse at 20% 10%, rgba(255, 252, 245, 0.72), transparent 60%),
+    radial-gradient(ellipse at 85% 90%, rgba(197, 164, 109, 0.18), transparent 55%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(23, 23, 23, 0.015) 0px,
+      rgba(23, 23, 23, 0.015) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+}
+
+.paper-ruled {
+  background-color: var(--palette-cream);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.6), transparent 65%),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 31px,
+      rgba(100, 30, 43, 0.08) 31px,
+      rgba(100, 30, 43, 0.08) 32px
+    );
+}
+
+.dark-scrapbook {
+  background-color: var(--palette-charcoal);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--palette-burgundy) 28%, transparent), transparent 60%),
+    radial-gradient(ellipse at 85% 100%, color-mix(in srgb, var(--palette-forest) 26%, transparent), transparent 55%);
+}
+
+/* Vintage height measurement wall for The Eight Suspects */
+.lineup-wall {
+  background-color: #24211d;
+  background-image:
+    linear-gradient(
+      to bottom,
+      rgba(243, 235, 221, 0.13) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      rgba(243, 235, 221, 0.05) 1px,
+      transparent 1px
+    ),
+    radial-gradient(ellipse at 50% -10%, rgba(197, 164, 109, 0.24), transparent 58%);
+  background-size: 100% 48px, 100% 12px, 100% 100%;
+}
+
+/* Film grain overlay */
+.film-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.18'/%3E%3C/svg%3E");
+  background-size: 200px 200px;
+}
+
+/* Slow cinematic drift */
+@keyframes slow-drift {
+  0% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.08) translate3d(-1.2%, -1%, 0);
+  }
+  100% {
+    transform: scale(1.02) translate3d(0, 0, 0);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.animate-slow-drift {
+  animation: slow-drift 22s ease-in-out infinite;
+}
+
+@keyframes fairy-glow {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+.animate-fairy-glow {
+  animation: fairy-glow 3.8s ease-in-out infinite;
+}
+
+@keyframes letter-unfold {
+  0% {
+    opacity: 0;
+    transform: translateY(26px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-letter-unfold {
+  animation: letter-unfold 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes final-reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(38px) scale(0.94);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.animate-final-reveal {
+  animation: final-reveal 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fade-in-up {
+  0% {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.calm-motion *,
+.calm-motion *::before,
+.calm-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 120ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
