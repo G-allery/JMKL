@@ -9,7 +9,7 @@ import { FinalLetterSection } from "./FinalLetterSection";
 import { HeroScrapbook } from "./HeroScrapbook";
 import { MemoryRoom } from "./MemoryRoom";
 import { MessagesSection } from "./MessagesSection";
-import { MusicPlayer } from "./MusicPlayer";
+import { MusicPlayer, type SeamlessAudioHandle } from "./MusicPlayer";
 import { NewYearSection } from "./NewYearSection";
 import { OpeningScene } from "./OpeningScene";
 import { SnowCanvas } from "./SnowCanvas";
@@ -46,8 +46,7 @@ export function ExperienceShell({ bundle }: ExperienceShellProps) {
     music.main_track_url || music.intro_track_url,
   );
   const [finalOpen, setFinalOpen] = useState(false);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const fadeTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const audioHandleRef = useRef<SeamlessAudioHandle | null>(null);
 
   const mainTrackUrl = music.main_track_url || music.intro_track_url || null;
 
@@ -101,39 +100,9 @@ export function ExperienceShell({ bundle }: ExperienceShellProps) {
     }
   }, [entered, finalOpen, music.finale_track_url, music.main_track_url, music.intro_track_url]);
 
-  // Clean up any volume ramp timer on unmount
-  useEffect(() => {
-    return () => {
-      if (fadeTimerRef.current) clearInterval(fadeTimerRef.current);
-    };
-  }, []);
-
-  // Synchronously starts the main looping track inside the Enter click handler
+  // Synchronously starts the gapless looping track with smooth 3s fade-in
   const handleUnlockAudio = () => {
-    if (!music.enabled) return;
-    const audio = audioRef.current;
-    if (!audio || !mainTrackUrl) return;
-    const targetVol = Math.min(1, Math.max(0.05, Number(music.default_volume ?? 0.45)));
-    audio.loop = true;
-    audio.volume = 0;
-    const promise = audio.play();
-    if (promise && typeof promise.then === "function") {
-      promise
-        .then(() => {
-          if (fadeTimerRef.current) clearInterval(fadeTimerRef.current);
-          let step = 0;
-          const total = 18;
-          fadeTimerRef.current = setInterval(() => {
-            step += 1;
-            audio.volume = Math.min(targetVol, (step / total) * targetVol);
-            if (step >= total && fadeTimerRef.current) {
-              clearInterval(fadeTimerRef.current);
-              fadeTimerRef.current = null;
-            }
-          }, 55);
-        })
-        .catch(() => {});
-    }
+    audioHandleRef.current?.unlockAndPlay(mainTrackUrl);
   };
 
   const toggleLocale = () => {
@@ -371,9 +340,9 @@ export function ExperienceShell({ bundle }: ExperienceShellProps) {
         onReplayIntro={handleReplayIntro}
       />
 
-      {/* Hidden Looping Background Music (starts on "Enter our little world") */}
+      {/* Gapless Looping Background Music with smooth fade-in */}
       <MusicPlayer
-        audioRef={audioRef}
+        handleRef={audioHandleRef}
         music={music}
         activeTrackUrl={activeTrackUrl}
       />
