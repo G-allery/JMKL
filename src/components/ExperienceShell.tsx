@@ -317,6 +317,7 @@ export function ExperienceShell({ bundle }: ExperienceShellProps) {
 
         <FinalLetterSection
           letter={finalLetter}
+          members={members}
           locale={locale}
           sfxEnabled={music.sound_effects_enabled}
           allMessagesRead={allMessagesRead}

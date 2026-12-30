@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { Feather, Lock, X } from "lucide-react";
-import { UI_COPY, isArabicScript, pickOriginal, pickText } from "@/lib/i18n";
+import { UI_COPY, isArabicScript, pickOriginal, pickText, toArabicDigits } from "@/lib/i18n";
 import { playPaperRustle, playWarmChime } from "@/lib/sound";
-import type { FinalLetter, Locale } from "@/lib/types";
+import type { FinalLetter, GroupMember, Locale } from "@/lib/types";
 import { ArchivalCorners, VintageDivider, WaxSeal } from "./Decorations";
 
 interface FinalLetterSectionProps {
   letter: FinalLetter;
+  members: GroupMember[];
   locale: Locale;
   sfxEnabled: boolean;
   allMessagesRead: boolean;
@@ -17,12 +18,16 @@ interface FinalLetterSectionProps {
 
 export function FinalLetterSection({
   letter,
+  members,
   locale,
   sfxEnabled,
   allMessagesRead,
   onOpenChange,
 }: FinalLetterSectionProps) {
   const copy = UI_COPY[locale].final;
+  const sealedMember = members.find((m) => m.slot_number === 1);
+  const sealCode = sealedMember?.suspect_number || "001";
+  const displaySeal = locale === "ar" ? toArabicDigits(sealCode) : sealCode;
   const [opened, setOpened] = useState(false);
   const [showAltVersion, setShowAltVersion] = useState(false);
 
@@ -150,7 +155,25 @@ export function FinalLetterSection({
 
             <div className="relative z-10 flex flex-col items-center">
               <div className="mb-6 transition duration-500 group-hover:scale-105">
-                <WaxSeal label={locale === "ar" ? "٠٨" : "08"} gold size="lg" />
+                {sealedMember?.portrait_url ? (
+                  <div className="relative h-24 w-24 overflow-hidden rounded-full border-2 border-[var(--palette-gold)] shadow-[0_12px_30px_rgba(0,0,0,0.6)] ring-4 ring-[var(--palette-gold)]/20">
+                    <img
+                      src={sealedMember.portrait_url}
+                      alt={
+                        pickOriginal(sealedMember.name_en, sealedMember.name_ar) ||
+                        copy.writtenSeparately
+                      }
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                      style={{
+                        objectPosition: `${sealedMember.pos_x ?? 50}% ${sealedMember.pos_y ?? 40}%`,
+                        transform: `scale(${sealedMember.scale || 1})`,
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <WaxSeal label={displaySeal} gold size="lg" />
+                )}
               </div>
 
               <p className="text-[10px] uppercase tracking-[0.3em] text-[var(--palette-gold)]/85">
@@ -161,6 +184,7 @@ export function FinalLetterSection({
                 <>
                   <h3 className="font-editorial mt-2 text-2xl text-[var(--palette-cream)] sm:text-3xl">
                     {pickOriginal(letter.title_en, letter.title_ar) ||
+                      pickOriginal(sealedMember?.name_en, sealedMember?.name_ar) ||
                       pickText(
                         locale,
                         letter.section_title_en,
@@ -211,7 +235,7 @@ export function FinalLetterSection({
 
             <div className="mb-8 flex items-center justify-between gap-3 border-b border-[var(--palette-gold)]/20 pb-5">
               <div className="flex items-center gap-3">
-                <WaxSeal label={locale === "ar" ? "٠٨" : "08"} gold size="sm" />
+                <WaxSeal label={displaySeal} gold size="sm" />
                 <span className="text-[10px] uppercase tracking-[0.28em] text-[var(--palette-gold)]">
                   {copy.writtenSeparately}
                 </span>

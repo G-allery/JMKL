@@ -56,11 +56,22 @@ export function MessagesSection({
     return () => window.removeEventListener("keydown", onKey);
   }, [active]);
 
-  const matchMember = (m: GroupMessage): GroupMember | undefined =>
-    members.find(
-      (x) =>
-        (m.member_id && x.id === m.member_id) || x.slot_number === m.slot_number,
-    );
+  // Map letter slot 1..7 -> member slot 2..8 (Suspect #001 is reserved for the sealed Final Letter)
+  const matchMember = (m: GroupMessage): GroupMember | undefined => {
+    if (m.member_id && !m.member_id.startsWith("slot-")) {
+      const explicit = members.find((x) => x.id === m.member_id);
+      if (explicit) return explicit;
+    }
+    const targetSlot = m.slot_number + 1;
+    return members.find((x) => x.slot_number === targetSlot);
+  };
+
+  const sealedMember = members.find((x) => x.slot_number === 1);
+
+  const getSuspectCode = (m: GroupMessage) => {
+    const member = matchMember(m);
+    return member?.suspect_number || String(m.slot_number + 1).padStart(3, "0");
+  };
 
   // Use the member's portrait from the lineup (or optional message photo override)
   const getAvatar = (m: GroupMessage) => {
@@ -90,7 +101,7 @@ export function MessagesSection({
     return (
       pickOriginal(m.author_name_en, m.author_name_ar) ||
       pickOriginal(member?.name_en, member?.name_ar) ||
-      UI_COPY[locale].lineup.memberPlaceholder(m.slot_number)
+      UI_COPY[locale].lineup.memberPlaceholder(m.slot_number + 1)
     );
   };
 
@@ -186,12 +197,13 @@ export function MessagesSection({
 
         {/* 7 Equal-Importance Envelope Cards + 8th Sealed Teaser Card */}
         <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {sevenMessages.map((m, idx) => {
+          {sevenMessages.map((m) => {
             const isRead = readIds.includes(m.id);
             const author = getAuthor(m);
             const authorIsAr = isArabicScript(author);
             const letterTitle = pickOriginal(m.title_en, m.title_ar);
             const avatar = getAvatar(m);
+            const suspectCode = getSuspectCode(m);
 
             return (
               <div
@@ -221,7 +233,7 @@ export function MessagesSection({
                         : "border-[var(--palette-gold)]/25 text-[var(--palette-gold)]/60"
                     }`}
                   >
-                    {formatNum(String(idx + 1).padStart(2, "0"))}
+                    {formatNum(suspectCode)}
                   </span>
 
                   {m.is_published && isRead && (
@@ -253,9 +265,7 @@ export function MessagesSection({
                       </div>
                     ) : (
                       <WaxSeal
-                        label={formatNum(
-                          m.seal_label || String(idx + 1).padStart(2, "0"),
-                        )}
+                        label={formatNum(suspectCode)}
                         color={m.accent_color}
                         size="md"
                       />
@@ -321,7 +331,7 @@ export function MessagesSection({
             );
           })}
 
-          {/* 8th Slot Card — Links to the Sealed Final Letter Chapter Below */}
+          {/* Last Slot Card — Links to Suspect #001 Sealed Final Letter Below */}
           <a
             href="#final-letter"
             className="group relative flex flex-col items-center justify-between overflow-hidden rounded-sm border border-[var(--palette-gold)]/55 p-5 text-center shadow-[0_18px_42px_rgba(0,0,0,0.6)] transition duration-300 hover:-translate-y-1.5 hover:border-[var(--palette-gold)]"
@@ -332,17 +342,40 @@ export function MessagesSection({
           >
             <div className="relative z-10 flex w-full items-start justify-between">
               <span className="rounded-sm border border-[var(--palette-gold)]/45 px-2 py-0.5 font-mono text-[10px] tracking-widest text-[var(--palette-gold)]">
-                {formatNum("08")}
+                {formatNum(sealedMember?.suspect_number || "001")}
               </span>
               <Feather className="h-3.5 w-3.5 text-[var(--palette-gold)]/80" />
             </div>
 
             <div className="my-5 flex flex-col items-center">
-              <div className="mb-4 transition duration-300 group-hover:scale-105">
-                <WaxSeal label={formatNum("08")} gold size="md" />
+              <div className="mb-3.5 transition duration-300 group-hover:scale-105">
+                {sealedMember?.portrait_url ? (
+                  <div className="relative h-20 w-20 overflow-hidden rounded-full border-2 border-[var(--palette-gold)] shadow-[0_8px_22px_rgba(0,0,0,0.5)] ring-4 ring-[var(--palette-gold)]/20">
+                    <img
+                      src={sealedMember.portrait_url}
+                      alt={
+                        pickOriginal(sealedMember.name_en, sealedMember.name_ar) ||
+                        copy.eighthTeaserTitle
+                      }
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                      style={{
+                        objectPosition: `${sealedMember.pos_x ?? 50}% ${sealedMember.pos_y ?? 40}%`,
+                        transform: `scale(${sealedMember.scale || 1})`,
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <WaxSeal
+                    label={formatNum(sealedMember?.suspect_number || "001")}
+                    gold
+                    size="md"
+                  />
+                )}
               </div>
               <h3 className="font-editorial text-2xl font-semibold text-[var(--palette-cream)]">
-                {copy.eighthTeaserTitle}
+                {pickOriginal(sealedMember?.name_en, sealedMember?.name_ar) ||
+                  copy.eighthTeaserTitle}
               </h3>
               <p className="mt-2 max-w-[180px] text-xs leading-relaxed text-[var(--palette-gold)]/78">
                 {copy.eighthTeaserBody}
@@ -407,10 +440,7 @@ export function MessagesSection({
                     </div>
                   ) : (
                     <WaxSeal
-                      label={formatNum(
-                        active.seal_label ||
-                          String(active.slot_number).padStart(2, "0"),
-                      )}
+                      label={formatNum(getSuspectCode(active))}
                       color={active.accent_color}
                       size="sm"
                     />
@@ -418,7 +448,7 @@ export function MessagesSection({
                 })()}
                 <div className="text-start">
                   <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--palette-burgundy)]/80">
-                    {copy.letterOf(active.slot_number)}
+                    {copy.letterOf(getSuspectCode(active))}
                   </p>
                   <h3
                     dir={isArabicScript(getAuthor(active)) ? "rtl" : "ltr"}

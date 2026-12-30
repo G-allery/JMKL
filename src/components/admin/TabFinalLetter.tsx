@@ -49,8 +49,8 @@ export function TabFinalLetter({
   return (
     <div className="space-y-6">
       <SectionCard
-        title="The Final Letter — One Last Thing..."
-        subtitle="Completely separate from the eight group messages. Appears as the intimate closing chapter of the website."
+        title="The Final Sealed Letter — Suspect #001"
+        subtitle="Reserved for Suspect #001 (the last sealed chapter after #002–#008). Automatically displays Suspect #001's portrait & seal on the public site."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <button

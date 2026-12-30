@@ -55,8 +55,8 @@ export function TabMessages({
   return (
     <div className="space-y-6">
       <SectionCard
-        title="The Seven Group Messages (Letter #08 is Final Letter)"
-        subtitle="Add the seven friends' messages here. Switching the site between English and Arabic translates the website UI only — names and messages always stay in their original writing. Lineup portraits appear automatically above each name unless you upload a custom photo here."
+        title="Group Messages (#002–#008) — #001 is the Sealed Final Letter"
+        subtitle="Add the seven friends' messages starting from Suspect #002 through #008. Suspect #001's letter lives in the Final Letter tab so it appears last and sealed. Names and messages stay in their original writing regardless of the EN/AR site switcher."
       >
         {/* Slot selector strip */}
         <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
@@ -72,7 +72,7 @@ export function TabMessages({
               }`}
             >
               <span className="block font-mono text-[10px] text-[#C5A46D]">
-                #{String(m.slot_number).padStart(2, "0")}
+                #{String(m.slot_number + 1).padStart(3, "0")}
               </span>
               <span className="mt-0.5 block truncate text-xs font-medium">
                 {m.author_name_en || m.author_name_ar || `Empty`}

@@ -66,8 +66,8 @@ create table if not exists public.site_settings (
   memories_subtitle_ar text not null default 'بعض اللحظات تستحق أكثر من مجرد مكان في ألبوم الصور.',
   messages_title_en text not null default 'SEVEN PEOPLE. SEVEN MESSAGES.',
   messages_title_ar text not null default 'سبعة أشخاص. سبع رسائل.',
-  messages_subtitle_en text not null default 'Seven perspectives here — and one final sealed letter waiting as the eighth.',
-  messages_subtitle_ar text not null default 'سبع رسائل هنا — ورسالة ثامنة مختومة تنتظرك بالأسفل.',
+  messages_subtitle_en text not null default 'Suspects #002–#008 here — and one final sealed letter from #001 waiting below.',
+  messages_subtitle_ar text not null default 'رسائل ٠٠٢–٠٠٨ هنا — ورسالة أخيرة مختومة من #٠٠١ تنتظرك بالأسفل.',
   new_year_title_en text not null default 'A NEW CHAPTER BEGINS.',
   new_year_title_ar text not null default 'فصلٌ جديد يبدأ الآن.',
   new_year_quote_en text not null default 'Here''s to everything we''ve been through, everything we''ve become, and everything that''s still waiting for us.',
@@ -317,13 +317,13 @@ insert into public.group_members (slot_number, suspect_number, accent_color) val
 on conflict (slot_number) do nothing;
 
 insert into public.group_messages (slot_number, sort_order, seal_label, accent_color, is_published) values
-  (1, 1, '01', '#641E2B', false),
-  (2, 2, '02', '#183D32', false),
-  (3, 3, '03', '#8A6A3E', false),
-  (4, 4, '04', '#4B2838', false),
-  (5, 5, '05', '#27403B', false),
-  (6, 6, '06', '#6D422A', false),
-  (7, 7, '07', '#333647', false)
+  (1, 1, '002', '#183D32', false),
+  (2, 2, '003', '#8A6A3E', false),
+  (3, 3, '004', '#4B2838', false),
+  (4, 4, '005', '#27403B', false),
+  (5, 5, '006', '#6D422A', false),
+  (6, 6, '007', '#333647', false),
+  (7, 7, '008', '#5A2A27', false)
 on conflict (slot_number) do nothing;
 
 insert into public.memory_albums (slug, title_en, title_ar, sort_order) values

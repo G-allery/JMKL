@@ -51,9 +51,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   messages_title_en: "SEVEN PEOPLE. SEVEN MESSAGES.",
   messages_title_ar: "سبعة أشخاص. سبع رسائل.",
   messages_subtitle_en:
-    "Seven perspectives here — and one final sealed letter waiting as the eighth.",
+    "Suspects #002–#008 here — and one final sealed letter from #001 waiting below.",
   messages_subtitle_ar:
-    "سبع رسائل هنا — ورسالة ثامنة مختومة تنتظرك بالأسفل.",
+    "رسائل ٠٠٢–٠٠٨ هنا — ورسالة أخيرة مختومة من #٠٠١ تنتظرك بالأسفل.",
   new_year_title_en: "A NEW CHAPTER BEGINS.",
   new_year_title_ar: "فصلٌ جديد يبدأ الآن.",
   new_year_quote_en:
@@ -172,14 +172,15 @@ export const DEFAULT_ALBUMS: MemoryAlbum[] = [
   },
 ];
 
-// 7 group messages — the 8th message is the separate sealed Final Letter.
+// 7 group messages for suspects #002–#008; suspect #001's letter is the sealed Final Letter.
 export const DEFAULT_MESSAGES: GroupMessage[] = Array.from(
   { length: 7 },
   (_, index) => {
     const slot = index + 1;
+    const suspectSlot = slot + 1; // 2..8
     return {
       id: `message-slot-${slot}`,
-      member_id: `slot-${slot}`,
+      member_id: `slot-${suspectSlot}`,
       slot_number: slot,
       author_name_en: "",
       author_name_ar: "",
@@ -190,8 +191,8 @@ export const DEFAULT_MESSAGES: GroupMessage[] = Array.from(
       signature_en: "",
       signature_ar: "",
       photo_url: null,
-      accent_color: MEMBER_ACCENTS[index],
-      seal_label: String(slot).padStart(2, "0"),
+      accent_color: MEMBER_ACCENTS[suspectSlot - 1],
+      seal_label: String(suspectSlot).padStart(3, "0"),
       sort_order: slot,
       is_published: false,
     };
