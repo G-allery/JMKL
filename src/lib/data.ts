@@ -1,3 +1,4 @@
+import snapshotData from "./snapshot.json";
 import {
   DEFAULT_ALBUMS,
   DEFAULT_APPEARANCE,
@@ -7,7 +8,6 @@ import {
   DEFAULT_MESSAGES,
   DEFAULT_MUSIC,
   DEFAULT_SITE_SETTINGS,
-  createDefaultBundle,
 } from "./defaults";
 import { isSupabaseConfigured } from "./supabase/config";
 import { createSupabaseServerClient } from "./supabase/server";
@@ -63,18 +63,39 @@ function mergeMessages(
   }).sort((a, b) => a.sort_order - b.sort_order);
 }
 
+// Archive mode: serves the complete exported local snapshot (src/lib/snapshot.json + public/snapshot/*)
+// so the website works permanently even after Supabase is closed or deleted.
+// Set to false only if you reconnect a live Supabase database and want live reads again.
+const USE_LOCAL_SNAPSHOT = true;
+
+function getLocalSnapshotBundle(): SiteBundle {
+  const snap = snapshotData as unknown as Partial<SiteBundle>;
+  return {
+    configured: false,
+    settings: snap.settings ?? DEFAULT_SITE_SETTINGS,
+    members: mergeMembers(snap.members ?? null),
+    groupPhoto: snap.groupPhoto ?? DEFAULT_GROUP_PHOTO,
+    albums: snap.albums ?? DEFAULT_ALBUMS,
+    photos: snap.photos ?? [],
+    messages: mergeMessages(snap.messages ?? null, false),
+    finalLetter: snap.finalLetter ?? DEFAULT_FINAL_LETTER,
+    music: snap.music ?? DEFAULT_MUSIC,
+    appearance: snap.appearance ?? DEFAULT_APPEARANCE,
+  };
+}
+
 export async function loadSiteBundle(options?: {
   includeUnpublished?: boolean;
 }): Promise<SiteBundle> {
   const includeUnpublished = options?.includeUnpublished ?? false;
 
-  if (!isSupabaseConfigured()) {
-    return createDefaultBundle(false);
+  if ((USE_LOCAL_SNAPSHOT && !includeUnpublished) || !isSupabaseConfigured()) {
+    return getLocalSnapshotBundle();
   }
 
   try {
     const supabase = await createSupabaseServerClient();
-    if (!supabase) return createDefaultBundle(false);
+    if (!supabase) return getLocalSnapshotBundle();
 
     const [
       settingsRes,
@@ -158,7 +179,7 @@ export async function loadSiteBundle(options?: {
         (appearanceRes.data as AppearanceSettings | null) ?? DEFAULT_APPEARANCE,
     };
   } catch (err) {
-    console.error("Failed to load Supabase site bundle:", err);
-    return createDefaultBundle(false);
+    console.error("Failed to load Supabase site bundle, using local snapshot:", err);
+    return getLocalSnapshotBundle();
   }
 }

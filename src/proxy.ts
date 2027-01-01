@@ -9,11 +9,14 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/admin") &&
     !request.nextUrl.pathname.startsWith("/admin/login");
 
-  if (!isSupabaseConfigured()) {
-    if (isAdminPage) {
-      return NextResponse.redirect(new URL("/admin/login", request.url));
-    }
+  // Only contact Supabase Auth for /admin routes so the archived public site loads
+  // instantaneously with zero database dependency even after Supabase is closed.
+  if (!isAdminPage) {
     return response;
+  }
+
+  if (!isSupabaseConfigured()) {
+    return NextResponse.redirect(new URL("/admin/login", request.url));
   }
 
   const { url, anonKey } = getSupabaseEnv();
